@@ -1,0 +1,11 @@
+{
+  "name": "dictionary-word-extractor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "extract-words": "node extract-words.js"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^4.10.38"
+  }
+}
