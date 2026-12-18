@@ -62,11 +62,16 @@ async function main() {
         }
       }
 
-      // Words are separated only on whitespace. Remove punctuation at the edges,
-      // while retaining letters (including accents), digits, and internal punctuation.
+      // Words are separated only on whitespace. Remove everything that is not a
+      // letter at the edges (punctuation, numbers such as verse or page numbers
+      // glued to a word like "12el"), while retaining letters (including accents)
+      // and internal punctuation.
       for (const rawWord of pageText.split(/\s+/u)) {
-        let word = rawWord.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-        if (!word) {
+        let word = rawWord.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+
+        // Skip numbers (they become empty after trimming) and any remaining
+        // token that still has a digit inside it, so only real words are added.
+        if (!word || /\p{N}/u.test(word)) {
           continue;
         }
 
