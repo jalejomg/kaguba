@@ -9,12 +9,14 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Diccionario Kogui">
     <title>Diccionario Kogui/Español</title>
+    <script src="./theme.js"></script>
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
     <link rel="stylesheet" href="./styles.css">
     <script src="./suggestion-form-config.js" defer></script>
     <script src="./suggestions.js" defer></script>
+    <script src="./connectivity.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -23,6 +25,15 @@
         <span class="brand-mark" aria-hidden="true">K</span>
         <span>Diccionario Kogui/Español</span>
       </a>
+      <button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-label="Modo oscuro" aria-checked="false" title="Activar modo oscuro">
+        <svg class="theme-icon theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"></path>
+        </svg>
+        <svg class="theme-icon theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+          <path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5a8.5 8.5 0 1 0 10.6 10.6Z"></path>
+        </svg>
+      </button>
     </header>
 
     <main class="page-content">
@@ -60,9 +71,11 @@
       <p id="suggestion-description">Vas a ir a un formulario de Google. Revisaremos tu sugerencia y la incorporaremos al diccionario si es aprobada.</p>
       <p id="suggestion-prefill-note" hidden>El formulario se abrirá sin datos prellenados. Escribe allí la palabra y la traducción que deseas sugerir.</p>
       <p id="suggestion-unavailable" role="status" hidden>El formulario aún no está disponible. Inténtalo más tarde.</p>
+      <p id="connection-status" role="status" hidden>Comprobando la conexión a internet…</p>
+      <p id="connection-error" class="connection-error" role="alert" hidden>Necesitas conexión a internet para enviar una sugerencia. Conéctate e inténtalo de nuevo.</p>
       <div class="dialog-actions">
         <button id="cancel-suggestion" class="suggestion-button secondary-button" type="button">Cancelar</button>
-        <a id="continue-suggestion" class="suggestion-button primary-button" href="#">Ir al formulario</a>
+        <button id="continue-suggestion" class="suggestion-button primary-button" type="button">Ir al formulario</button>
       </div>
     </dialog>
 

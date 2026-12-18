@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --page: #f5f7f4;
   --surface: #ffffff;
   --text: #19251f;
@@ -11,18 +11,17 @@
   --shadow: 0 1px 3px rgb(18 48 35 / 8%);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #101713;
-    --surface: #18221c;
-    --text: #edf4ef;
-    --muted: #a7b6ac;
-    --border: #314238;
-    --brand: #a8d7b9;
-    --brand-soft: #263a2d;
-    --highlight: #655019;
-    --shadow: 0 1px 3px rgb(0 0 0 / 20%);
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #101713;
+  --surface: #18221c;
+  --text: #edf4ef;
+  --muted: #a7b6ac;
+  --border: #314238;
+  --brand: #a8d7b9;
+  --brand-soft: #263a2d;
+  --highlight: #655019;
+  --shadow: 0 1px 3px rgb(0 0 0 / 20%);
 }
 
 * {
@@ -51,9 +50,43 @@ body {
   display: flex;
   min-height: 3.75rem;
   align-items: center;
-  padding: 0.5rem max(1rem, env(safe-area-inset-left));
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+}
+
+.theme-toggle {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.theme-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.theme-icon-sun,
+:root[data-theme="dark"] .theme-icon-moon {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-icon-sun {
+  display: block;
 }
 
 .brand {
@@ -265,6 +298,16 @@ dialog h2 {
 
 dialog p {
   color: var(--muted);
+}
+
+dialog .connection-error {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.suggestion-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .dialog-actions {

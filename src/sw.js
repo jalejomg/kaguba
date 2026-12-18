@@ -1,10 +1,12 @@
 "use strict";
 
-const CACHE_NAME = "kogui-dictionary-v4";
+const CACHE_NAME = "kogui-dictionary-v5";
 const APP_SHELL = [
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./theme.js",
+  "./connectivity.js",
   "./suggestion-form-config.js",
   "./suggestions.js",
   "./manifest.webmanifest",

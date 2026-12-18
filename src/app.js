@@ -16,8 +16,12 @@ const suggestionDialog = document.querySelector("#suggestion-dialog");
 const continueSuggestion = document.querySelector("#continue-suggestion");
 const suggestionUnavailable = document.querySelector("#suggestion-unavailable");
 const suggestionPrefillNote = document.querySelector("#suggestion-prefill-note");
+const connectionStatus = document.querySelector("#connection-status");
+const connectionError = document.querySelector("#connection-error");
 
 let dictionaryEntries = [];
+let pendingSuggestionUrl = null;
+let suggestionAttempt = 0;
 
 function parseCsv(csvText) {
   const rows = [];
@@ -134,14 +138,41 @@ function showEmptyMessage(message) {
 }
 
 function openSuggestionDialog(values) {
+  suggestionAttempt += 1;
   const prefilledUrl = SuggestionLinks.buildUrl(window.KOGUI_SUGGESTION_FORM_TEMPLATE, values);
   const url = prefilledUrl || SuggestionLinks.getFormUrl(window.KOGUI_SUGGESTION_FORM_URL);
+  pendingSuggestionUrl = url;
   continueSuggestion.hidden = !url;
+  continueSuggestion.disabled = false;
+  continueSuggestion.textContent = "Ir al formulario";
   suggestionUnavailable.hidden = Boolean(url);
   suggestionPrefillNote.hidden = !url || Boolean(prefilledUrl);
-  if (url) continueSuggestion.href = url;
-  else continueSuggestion.removeAttribute("href");
+  connectionStatus.hidden = true;
+  connectionError.hidden = !url || navigator.onLine !== false;
+  if (url && navigator.onLine === false) continueSuggestion.textContent = "Reintentar";
   suggestionDialog.showModal();
+}
+
+async function continueToSuggestion() {
+  if (!pendingSuggestionUrl || continueSuggestion.disabled) return;
+  const attempt = ++suggestionAttempt;
+  const url = pendingSuggestionUrl;
+  continueSuggestion.disabled = true;
+  connectionError.hidden = true;
+  connectionStatus.hidden = false;
+
+  // El CSV remoto sirve como comprobación ligera sin enviar datos de la sugerencia.
+  const connected = await checkInternetConnection(REMOTE_CSV_URL);
+  if (attempt !== suggestionAttempt || !suggestionDialog.open) return;
+
+  connectionStatus.hidden = true;
+  continueSuggestion.disabled = false;
+  if (connected) {
+    window.location.assign(url);
+  } else {
+    connectionError.hidden = false;
+    continueSuggestion.textContent = "Reintentar";
+  }
 }
 
 function createSuggestionButton(entry) {
@@ -313,6 +344,8 @@ suggestNewWord.addEventListener("click", () => {
   openSuggestionDialog({ word: searchInput.value.trim() });
 });
 document.querySelector("#cancel-suggestion").addEventListener("click", () => suggestionDialog.close());
+continueSuggestion.addEventListener("click", continueToSuggestion);
+suggestionDialog.addEventListener("close", () => { suggestionAttempt += 1; });
 clearButton.addEventListener("click", () => {
   searchInput.value = "";
   renderResults();
