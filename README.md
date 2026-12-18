@@ -7,6 +7,12 @@ Sitio estático y adaptable a móviles para buscar en ambas columnas de `diction
 - `src/` contiene la página web, sus estilos, scripts, manifiesto e iconos.
 - `dictionary/` contiene el CSV y el script de extracción de palabras desde PDF.
 
+## Tema y conexión
+
+El botón de la esquina superior derecha cambia entre el modo claro y el oscuro. La elección se guarda en el dispositivo. Si no hay una elección guardada, se usa el tema del sistema.
+
+Antes de abrir el formulario, el sitio comprueba la conexión con el CSV remoto de GitHub. Si no puede verificarla en cinco segundos, muestra un aviso y permite reintentar. La búsqueda sigue disponible sin conexión después de cargar el diccionario.
+
 ## Ejecutar en localhost
 
 Desde la raíz del repositorio, inicia un servidor estático:
