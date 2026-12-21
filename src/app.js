@@ -1,367 +1,157 @@
 "use strict";
 
-const DICTIONARY_STORAGE_KEY = "kogui-dictionary-csv-v1";
-const REMOTE_CSV_URL = "https://raw.githubusercontent.com/jalejomg/kaguba/main/dictionary/diccionario_kogui.csv";
-const LOCAL_CSV_URL = "../dictionary/diccionario_kogui.csv";
-const MAX_VISIBLE_RESULTS = 100;
-
-const searchInput = document.querySelector("#search-input");
-const clearButton = document.querySelector("#clear-search");
-const resultCount = document.querySelector("#result-count");
-const dataStatus = document.querySelector("#data-status");
-const resultsList = document.querySelector("#results");
-const newWordSuggestion = document.querySelector("#new-word-suggestion");
-const suggestNewWord = document.querySelector("#suggest-new-word");
-const suggestionDialog = document.querySelector("#suggestion-dialog");
-const continueSuggestion = document.querySelector("#continue-suggestion");
-const suggestionUnavailable = document.querySelector("#suggestion-unavailable");
-const suggestionPrefillNote = document.querySelector("#suggestion-prefill-note");
-const connectionStatus = document.querySelector("#connection-status");
-const connectionError = document.querySelector("#connection-error");
-
-let dictionaryEntries = [];
-let pendingSuggestionUrl = null;
-let suggestionAttempt = 0;
-
-function parseCsv(csvText) {
-  const rows = [];
-  let row = [];
-  let field = "";
-  let insideQuotes = false;
-
-  for (let index = 0; index < csvText.length; index += 1) {
-    const character = csvText[index];
-
-    if (insideQuotes) {
-      if (character === '"' && csvText[index + 1] === '"') {
-        field += '"';
-        index += 1;
-      } else if (character === '"') {
-        insideQuotes = false;
-      } else {
-        field += character;
+(() => {
+  const id = "kogui-es";
+  const $ = selector => document.querySelector(selector);
+  const search = $("#search-input"), results = $("#results"), status = $("#data-status");
+  let snapshot = null, persistent = true, syncing = null;
+  const el = (tag, value, className) => {
+    const node = document.createElement(tag);
+    if (value !== undefined) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  };
+  function action(label, fn) {
+    const button = el("button", label, "suggestion-button");
+    button.type = "button";
+    button.addEventListener("click", fn);
+    return button;
+  }
+  function highlight(parent, value, query) {
+    let normalized = "", offsets = [], offset = 0;
+    for (const char of value) {
+      const n = DictionaryCore.normalizeSearch(char);
+      normalized += n;
+      for (let i = 0; i < n.length; i++) offsets.push([offset, offset + char.length]);
+      offset += char.length;
+    }
+    const start = normalized.indexOf(query);
+    if (start < 0 || !query) { parent.textContent = value; return; }
+    const a = offsets[start][0], b = offsets[start + query.length - 1][1];
+    parent.append(document.createTextNode(value.slice(0, a)), el("mark", value.slice(a, b)), document.createTextNode(value.slice(b)));
+  }
+  function render() {
+    const query = DictionaryCore.normalizeSearch(search.value.trim());
+    $("#clear-search").hidden = !search.value;
+    results.replaceChildren();
+    if (!query) { $("#result-count").textContent = "Escribe para empezar a buscar."; return; }
+    if (!snapshot) { $("#result-count").textContent = "El diccionario aún no está disponible."; return; }
+    const matches = [];
+    for (const entry of snapshot.entries) {
+      const word = DictionaryCore.normalizeSearch(entry.word);
+      const rank = word === query ? 0 : word.startsWith(query) ? 1 : word.includes(query) ? 2 :
+        entry.translations.some(t => DictionaryCore.normalizeSearch(t.text).includes(query)) ? 3 : -1;
+      if (rank >= 0) matches.push({ entry, rank });
+    }
+    matches.sort((a, b) => a.rank - b.rank || a.entry.word.localeCompare(b.entry.word, "es"));
+    $("#result-count").textContent = matches.length + (matches.length === 1 ? " resultado" : " resultados") +
+      (matches.length > 100 ? " · se muestran los primeros 100" : "");
+    const fragment = document.createDocumentFragment();
+    for (const { entry } of matches.slice(0, 100)) {
+      const row = el("li", undefined, "result-row");
+      const word = el("span", undefined, "result-word");
+      highlight(word, entry.word, query);
+      row.append(word);
+      const translations = el("div", undefined, "translation-list");
+      if (!entry.translations.length) translations.append(el("span", "Sin traducción todavía.", "is-missing"));
+      for (const t of entry.translations) {
+        const line = el("div", undefined, "translation-line");
+        const label = el("span", undefined, "result-translation");
+        highlight(label, t.text, query);
+        line.append(label, action("Editar traducción", () => KoguiContributions.open("update_translation", entry, t)));
+        translations.append(line);
       }
-    } else if (character === '"' && field.length === 0) {
-      insideQuotes = true;
-    } else if (character === ",") {
-      row.push(field);
-      field = "";
-    } else if (character === "\n" || character === "\r") {
-      if (character === "\r" && csvText[index + 1] === "\n") index += 1;
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else {
-      field += character;
+      const actions = el("div", undefined, "row-actions");
+      actions.append(
+        action("Editar palabra", () => KoguiContributions.open("update_word", entry)),
+        action("Agregar traducción", () => KoguiContributions.open("add_translation", entry))
+      );
+      row.append(translations, actions);
+      fragment.append(row);
     }
+    results.append(fragment);
   }
-
-  if (field.length > 0 || row.length > 0) {
-    row.push(field);
-    rows.push(row);
+  function showSnapshot(next) {
+    snapshot = next;
+    render();
   }
-
-  return rows;
-}
-
-function normalizeText(value) {
-  return String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-function parseDictionary(csvText) {
-  const rows = parseCsv(csvText.replace(/^\uFEFF/, ""));
-  const headers = rows.shift();
-
-  if (!headers) throw new Error("El archivo CSV está vacío.");
-
-  const normalizedHeaders = headers.map((header) => normalizeText(header.trim()));
-  const wordIndex = normalizedHeaders.findIndex((header) => header === "word" || header === "kogui");
-  const translationIndex = normalizedHeaders.findIndex((header) => header === "espanol" || header === "spanish");
-
-  if (wordIndex < 0 || translationIndex < 0) {
-    throw new Error("El CSV debe incluir las columnas word y Español.");
-  }
-
-  return rows
-    .filter((row) => row.some((value) => value.trim() !== ""))
-    .map((row) => ({
-      word: (row[wordIndex] ?? "").trim(),
-      translation: (row[translationIndex] ?? "").trim(),
-    }))
-    .filter((entry) => entry.word !== "");
-}
-
-function findHighlightRange(text, normalizedQuery) {
-  const normalizedCharacters = [];
-  const originalRanges = [];
-  let originalOffset = 0;
-
-  for (const character of text) {
-    const normalizedCharacter = normalizeText(character);
-    for (let index = 0; index < normalizedCharacter.length; index += 1) {
-      normalizedCharacters.push(normalizedCharacter[index]);
-      originalRanges.push([originalOffset, originalOffset + character.length]);
-    }
-    originalOffset += character.length;
-  }
-
-  const normalizedText = normalizedCharacters.join("");
-  const matchIndex = normalizedText.indexOf(normalizedQuery);
-  if (matchIndex < 0) return null;
-
-  return [originalRanges[matchIndex][0], originalRanges[matchIndex + normalizedQuery.length - 1][1]];
-}
-
-function appendHighlightedText(parent, text, query) {
-  const range = findHighlightRange(text, query);
-  if (!range) {
-    parent.textContent = text;
-    return;
-  }
-
-  parent.append(document.createTextNode(text.slice(0, range[0])));
-  const mark = document.createElement("mark");
-  mark.textContent = text.slice(range[0], range[1]);
-  parent.append(mark, document.createTextNode(text.slice(range[1])));
-}
-
-function showEmptyMessage(message) {
-  resultsList.replaceChildren();
-  const item = document.createElement("li");
-  item.className = "empty-state";
-  item.textContent = message;
-  resultsList.append(item);
-}
-
-function openSuggestionDialog(values) {
-  suggestionAttempt += 1;
-  const prefilledUrl = SuggestionLinks.buildUrl(window.KOGUI_SUGGESTION_FORM_TEMPLATE, values);
-  const url = prefilledUrl || SuggestionLinks.getFormUrl(window.KOGUI_SUGGESTION_FORM_URL);
-  pendingSuggestionUrl = url;
-  continueSuggestion.hidden = !url;
-  continueSuggestion.disabled = false;
-  continueSuggestion.textContent = "Ir al formulario";
-  suggestionUnavailable.hidden = Boolean(url);
-  suggestionPrefillNote.hidden = !url || Boolean(prefilledUrl);
-  connectionStatus.hidden = true;
-  connectionError.hidden = !url || navigator.onLine !== false;
-  if (url && navigator.onLine === false) continueSuggestion.textContent = "Reintentar";
-  suggestionDialog.showModal();
-}
-
-async function continueToSuggestion() {
-  if (!pendingSuggestionUrl || continueSuggestion.disabled) return;
-  const attempt = ++suggestionAttempt;
-  const url = pendingSuggestionUrl;
-  continueSuggestion.disabled = true;
-  connectionError.hidden = true;
-  connectionStatus.hidden = false;
-
-  // El CSV remoto sirve como comprobación ligera sin enviar datos de la sugerencia.
-  const connected = await checkInternetConnection(REMOTE_CSV_URL);
-  if (attempt !== suggestionAttempt || !suggestionDialog.open) return;
-
-  connectionStatus.hidden = true;
-  continueSuggestion.disabled = false;
-  if (connected) {
-    window.location.assign(url);
-  } else {
-    connectionError.hidden = false;
-    continueSuggestion.textContent = "Reintentar";
-  }
-}
-
-function createSuggestionButton(entry) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "suggestion-button result-suggestion";
-  button.textContent = entry.translation ? "Sugerir cambio de traducción" : "Sugerir traducción";
-  button.setAttribute("aria-label", `${button.textContent} para ${entry.word}`);
-  button.addEventListener("click", () => {
-    openSuggestionDialog({
-      word: entry.word,
-      meaning: entry.translation,
-      comments: entry.translation ? `Traducción anterior: ${entry.translation}\n` : "",
-    });
-  });
-  return button;
-}
-
-function renderResults() {
-  const query = normalizeText(searchInput.value.trim());
-  clearButton.hidden = searchInput.value.length === 0;
-  newWordSuggestion.hidden = true;
-  resultsList.replaceChildren();
-
-  if (!query) {
-    resultCount.textContent = "Escribe para empezar a buscar.";
-    return;
-  }
-
-  if (dictionaryEntries.length === 0) {
-    resultCount.textContent = "El diccionario todavía no está disponible.";
-    showEmptyMessage("Conéctate a internet para cargar el diccionario.");
-    return;
-  }
-
-  const matches = [];
-  let hasExactMatch = false;
-  dictionaryEntries.forEach((entry, index) => {
-    const word = normalizeText(entry.word);
-    const translation = normalizeText(entry.translation);
-    if (word === query || translation === query) hasExactMatch = true;
-    let rank = -1;
-
-    if (word === query) rank = 0;
-    else if (word.startsWith(query)) rank = 1;
-    else if (word.includes(query)) rank = 2;
-    else if (translation.includes(query)) rank = 3;
-
-    if (rank >= 0) matches.push({ entry, index, rank });
-  });
-
-  newWordSuggestion.hidden = hasExactMatch;
-
-  matches.sort((first, second) => first.rank - second.rank || first.index - second.index);
-  const visibleMatches = matches.slice(0, MAX_VISIBLE_RESULTS);
-  const countText = matches.length === 1 ? "1 resultado" : `${matches.length} resultados`;
-  resultCount.textContent = matches.length > MAX_VISIBLE_RESULTS
-    ? `${countText} · se muestran los primeros ${MAX_VISIBLE_RESULTS}.`
-    : countText;
-
-  if (matches.length === 0) {
-    showEmptyMessage("No se encontraron coincidencias.");
-    return;
-  }
-
-  const fragment = document.createDocumentFragment();
-  visibleMatches.forEach(({ entry }) => {
-    const item = document.createElement("li");
-    item.className = "result-row";
-
-    const word = document.createElement("span");
-    word.className = "result-word";
-    appendHighlightedText(word, entry.word, query);
-
-    const translation = document.createElement("span");
-    translation.className = "result-translation";
-    if (entry.translation) {
-      appendHighlightedText(translation, entry.translation, query);
-    } else {
-      translation.classList.add("is-missing");
-      translation.textContent = "Sin traducción todavía.";
-    }
-
-    item.append(word, translation, createSuggestionButton(entry));
-    fragment.append(item);
-  });
-  resultsList.append(fragment);
-}
-
-function saveCsv(csvText) {
-  try {
-    localStorage.setItem(DICTIONARY_STORAGE_KEY, csvText);
-  } catch (error) {
-    console.warn("No se pudo guardar el diccionario para uso sin conexión.", error);
-  }
-}
-
-function readCachedCsv() {
-  try {
-    return localStorage.getItem(DICTIONARY_STORAGE_KEY);
-  } catch (error) {
-    console.warn("No se pudo leer el diccionario guardado.", error);
-    return null;
-  }
-}
-
-async function fetchCsv(url) {
-  const response = await fetch(url, { cache: "no-store" });
-  if (!response.ok) throw new Error(`No se pudo cargar el archivo (${response.status}).`);
-  return response.text();
-}
-
-async function loadDictionary() {
-  let cachedCsv = readCachedCsv();
-
-  if (cachedCsv) {
+  async function fetchWithTimeout(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
     try {
-      dictionaryEntries = parseDictionary(cachedCsv);
-      renderResults();
-      dataStatus.textContent = "Diccionario listo · copia guardada en este dispositivo.";
-    } catch (error) {
-      console.warn("La copia guardada no se pudo leer; se buscará una versión nueva.", error);
-      cachedCsv = null;
-    }
+      const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+      if (!response.ok) throw Error("No se pudo conectar.");
+      return await response.json();
+    } finally { clearTimeout(timer); }
   }
-
-  let latestCsv;
-  let source = "";
-  try {
-    latestCsv = await fetchCsv(REMOTE_CSV_URL);
-    source = "GitHub";
-  } catch {
-    try {
-      latestCsv = await fetchCsv(LOCAL_CSV_URL);
-      source = "este sitio";
-    } catch (error) {
-      if (dictionaryEntries.length > 0) {
-        dataStatus.textContent = "Sin conexión · se está usando la copia guardada.";
-      } else {
-        dataStatus.textContent = "No se pudo cargar el diccionario. Revisa tu conexión e inténtalo de nuevo.";
-        resultCount.textContent = "Diccionario no disponible.";
-        showEmptyMessage("No se pudo cargar el archivo del diccionario.");
+  async function synchronize() {
+    if (syncing) return syncing;
+    syncing = (async () => {
+      if (!snapshot) return;
+      let head;
+      for (;;) {
+        const page = await fetchWithTimeout("/api/dictionaries/" + id + "/changes?since=" + snapshot.revision +
+          (head === undefined ? "" : "&until=" + head));
+        if (head === undefined) head = page.head;
+        if (!Number.isSafeInteger(head) || page.head !== head || page.revision > head)
+          throw Error("Historial no válido.");
+        const next = DictionaryCore.applyChanges(snapshot, page);
+        if (page.revision !== page.from && persistent) {
+          const committed = await DictionaryStorage.commitPage(id, page);
+          if (!committed) {
+            const latest = await DictionaryStorage.load(id);
+            if (!latest) throw Error("No se pudo leer la copia local.");
+            showSnapshot(latest);
+            head = undefined;
+            continue;
+          }
+        }
+        if (page.revision !== page.from) showSnapshot(next);
+        if (snapshot.revision === head) break;
+        if (page.revision === page.from) throw Error("Faltan cambios en el historial.");
       }
-      console.warn("No se pudo cargar el CSV remoto ni el archivo local.", error);
-      return;
-    }
+      status.textContent = "Diccionario actualizado · revisión " + snapshot.revision +
+        (persistent ? " · disponible sin conexión." : " · almacenamiento local no disponible.");
+    })().catch(() => {
+      if (snapshot) status.textContent = "Copia local disponible · revisión " + snapshot.revision + " · sin sincronizar.";
+    }).finally(() => { syncing = null; });
+    return syncing;
   }
-
-  try {
-    const latestEntries = parseDictionary(latestCsv);
-    if (latestCsv !== cachedCsv) saveCsv(latestCsv);
-    dictionaryEntries = latestEntries;
-    renderResults();
-    dataStatus.textContent = `Diccionario actualizado desde ${source} · ${latestEntries.length.toLocaleString("es")} entradas.`;
-  } catch (error) {
-    console.error("No se pudo interpretar el archivo del diccionario.", error);
-    if (dictionaryEntries.length > 0) {
-      dataStatus.textContent = "No se pudo actualizar · se está usando la copia guardada.";
-    } else {
-      dataStatus.textContent = "El archivo del diccionario no tiene el formato esperado.";
-      resultCount.textContent = "Diccionario no disponible.";
-      showEmptyMessage("No se pudo interpretar el archivo del diccionario.");
+  async function initialize() {
+    try { showSnapshot(await DictionaryStorage.load(id)); }
+    catch { persistent = false; }
+    if (!snapshot) {
+      try {
+        // The service worker also keeps this seed available for the first offline launch.
+        const response = await fetch("./dictionary.json");
+        if (!response.ok) throw Error();
+        const seed = await response.json();
+        if (seed.dictionaryId !== id || !Array.isArray(seed.entries)) throw Error();
+        if (persistent) {
+          try {
+            await DictionaryStorage.initialize(seed);
+            showSnapshot(await DictionaryStorage.load(id));
+          } catch { persistent = false; showSnapshot(seed); }
+        } else showSnapshot(seed);
+      } catch {
+        status.textContent = "No se pudo cargar el diccionario. Conéctate e inténtalo de nuevo.";
+        return;
+      }
     }
+    status.textContent = "Copia local · revisión " + snapshot.revision;
+    await synchronize();
   }
-}
-
-searchInput.addEventListener("input", renderResults);
-suggestNewWord.addEventListener("click", () => {
-  openSuggestionDialog({ word: searchInput.value.trim() });
-});
-document.querySelector("#cancel-suggestion").addEventListener("click", () => suggestionDialog.close());
-continueSuggestion.addEventListener("click", continueToSuggestion);
-suggestionDialog.addEventListener("close", () => { suggestionAttempt += 1; });
-clearButton.addEventListener("click", () => {
-  searchInput.value = "";
-  renderResults();
-  searchInput.focus();
-});
-
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch((error) => {
-      console.warn("No se pudo activar el modo sin conexión.", error);
-    });
-  });
-}
-
-if (typeof module !== "undefined" && module.exports) {
-  module.exports = { findHighlightRange, normalizeText, parseCsv, parseDictionary };
-}
-
-loadDictionary();
+  $("#search-form").addEventListener("submit", event => event.preventDefault());
+  let timer;
+  search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(render, 80); });
+  $("#clear-search").addEventListener("click", () => { search.value = ""; render(); search.focus(); });
+  $("#new-word").addEventListener("click", () => KoguiContributions.open("create_entry", null, null, search.value.trim()));
+  window.KoguiApp = { refresh: synchronize };
+  $("#sync-dictionary").addEventListener("click", synchronize);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) synchronize(); });
+  window.addEventListener("online", synchronize);
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  }
+  initialize();
+})();

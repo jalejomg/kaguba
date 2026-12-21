@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local Google sign-in. Never commit credentials.
+GOOGLE_CLIENT_SECRET="your-google-oauth-client-secret"
