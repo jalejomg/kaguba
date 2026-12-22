@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "WebWorker"],
+    "module": "ESNext",
+    "strict": true,
+    "noEmit": true,
+    "types": []
+  },
+  "files": ["src/pwa/sw.ts"]
+}

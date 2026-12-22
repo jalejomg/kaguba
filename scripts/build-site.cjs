@@ -1,21 +1,57 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const crypto = require("node:crypto");
-const files = ["index.html","styles.css","theme.js","dictionary-core.js","storage.js","app.js","contributions.js","sw.js","manifest.webmanifest","_headers"];
-fs.rmSync("public", { recursive: true, force: true });
-fs.mkdirSync("public", { recursive: true });
-for (const file of files) fs.copyFileSync(path.join("src", file), path.join("public", file));
-fs.cpSync("src/icons", "public/icons", { recursive: true });
-fs.copyFileSync("data/kogui-seed.json", "public/dictionary.json");
-const hash = crypto.createHash("sha256");
-for (const file of files) hash.update(fs.readFileSync(path.join("public", file)));
-hash.update(fs.readFileSync("public/dictionary.json"));
-for (const file of fs.readdirSync("public/icons").sort()) hash.update(fs.readFileSync(path.join("public/icons", file)));
-const styleVersion = crypto.createHash("sha256").update(fs.readFileSync("public/styles.css")).digest("hex").slice(0, 12);
-const buildVersion = hash.digest("hex").slice(0, 16);
-const html = fs.readFileSync("public/index.html", "utf8").replaceAll("__STYLE_VERSION__", styleVersion)
-  .replaceAll("__BUILD_ID__", buildVersion);
-fs.writeFileSync("public/index.html", html);
-const sw = fs.readFileSync("public/sw.js", "utf8").replaceAll("__STYLE_VERSION__", styleVersion)
-  .replaceAll("__BUILD_ID__", buildVersion);
-fs.writeFileSync("public/sw.js", sw);
+const { createHash } = require("node:crypto");
+const { copyFile, readFile, readdir, writeFile } = require("node:fs/promises");
+const { join, relative, sep } = require("node:path");
+
+async function listFiles(dir) {
+  const files = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...await listFiles(path));
+    else files.push(path);
+  }
+  return files;
+}
+
+async function buildSite() {
+  const { build, transformWithEsbuild } = await import("vite");
+  await build();
+
+  const target = ["chrome90", "safari15"];
+  const bootstrap = "src/features/theme/bootstrap.ts";
+  const { code } = await transformWithEsbuild(await readFile(bootstrap, "utf8"), bootstrap, { target, minify: true });
+  const bootstrapHash = createHash("sha256").update(code).digest("hex").slice(0, 12);
+  const bootstrapName = `theme-bootstrap-${bootstrapHash}.js`;
+  const page = (await readFile("public/index.html", "utf8")).replace("/theme-bootstrap.js", "/" + bootstrapName);
+  await Promise.all([
+    writeFile("public/" + bootstrapName, code),
+    writeFile("public/index.html", page),
+    copyFile("data/kogui-seed.json", "public/dictionary.json"),
+    copyFile("src/styles.css", "public/styles.css"), // Stable URL used by the local QA Worker.
+  ]);
+
+  const shell = ["/"];
+  const hash = createHash("sha256");
+  const files = (await listFiles("public")).sort();
+  for (const path of files) {
+    const url = "/" + relative("public", path).split(sep).join("/");
+    hash.update(url);
+    hash.update(await readFile(path));
+    if (!["/index.html", "/_headers", "/styles.css"].includes(url)) shell.push(url);
+  }
+  const worker = "src/pwa/sw.ts";
+  const source = await readFile(worker, "utf8");
+  const version = hash.update(source).digest("hex").slice(0, 16);
+  await writeFile("public/index.html", page.replace("</head>", `  <meta name="kaugian-build" content="${version}">\n</head>`));
+  const { code: serviceWorker } = await transformWithEsbuild(source, worker, {
+    target,
+    format: "iife",
+    minify: true,
+    define: { SHELL_VERSION: JSON.stringify(version), SHELL_PATHS: JSON.stringify(shell) },
+  });
+  await writeFile("public/sw.js", serviceWorker);
+}
+
+buildSite().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

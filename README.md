@@ -1,6 +1,6 @@
 # Kaugian — Diccionario Kogui/Español
 
-PWA de búsqueda sin conexión con contribuciones, revisión y administración de permisos. La aplicación usa HTML, CSS y JavaScript, un Worker de Cloudflare en TypeScript y una base de datos D1.
+PWA de búsqueda sin conexión con contribuciones, revisión y administración de permisos. La interfaz usa Preact, TypeScript estricto, Vite y CSS nativo. La API usa un Worker de Cloudflare en TypeScript y una base de datos D1.
 
 ## Cómo funciona
 
@@ -17,11 +17,24 @@ D1 guarda entradas con múltiples traducciones, permisos por diccionario, propue
 
 ## Requisitos
 
-- Node.js 22 o posterior y npm
+- Node.js 22.18 o posterior y npm
 - Python 3 para las pruebas de integración locales
 - Una cuenta de Cloudflare para desplegar y una aplicación OAuth de Google para iniciar sesión
 
 ## Desarrollo local
+
+### Interfaz
+
+```sh
+npm ci
+npm run dev:frontend
+npm run typecheck:frontend
+npm run build
+```
+
+Vite sirve la interfaz y el diccionario inicial con recarga en caliente. Usa `npm run qa` para trabajar con la API y las cuentas de prueba en el mismo origen. El modo Vite no registra el service worker.
+
+`src/app/` reúne la aplicación. `src/features/` contiene búsqueda, cuenta, tema y contribuciones. `src/infrastructure/api.ts` concentra los contratos y las solicitudes HTTP. `src/pwa/` contiene el service worker y su registro. La compilación genera `public/` con recursos versionados de Vite y conserva las rutas del manifiesto, el diccionario y el service worker. El objetivo de compilación es Safari 15 y Chrome 90. Los formularios con diálogos nativos requieren Safari 15.4 o posterior.
 
 ### Pruebas manuales con cuentas locales
 
@@ -44,7 +57,7 @@ npm run db:seed:local
 npm run dev
 ```
 
-Abre la dirección que muestre Wrangler, normalmente `http://localhost:8787`. Si cambias archivos de `src/`, ejecuta `npm run build` antes de recargar el servidor de desarrollo.
+Abre la dirección que muestre Wrangler, normalmente `http://localhost:8787`. Si cambias archivos de `src/`, ejecuta `npm run build:frontend` antes de recargar el servidor de desarrollo.
 
 La búsqueda funciona sin credenciales de Google. Para probar las cuentas y los permisos desde el navegador, configura OAuth como se explica a continuación.
 
@@ -105,6 +118,10 @@ El script solo asigna el administrador si aún no existe y el usuario ya pertene
 
 El service worker guarda la interfaz y la copia inicial. IndexedDB conserva las entradas y la última revisión sincronizada. Al recuperar la conexión, la aplicación descarga los cambios posteriores en páginas y guarda cada página de forma atómica. Los borradores se pueden guardar en el dispositivo. Enviar propuestas, publicar cambios, revisar y administrar permisos requiere conexión.
 
+La búsqueda usa la copia local con un índice normalizado en memoria y muestra hasta 100 resultados. El archivo `dictionary.json` se sirve aparte del código de la interfaz. Si se publica una versión nueva, el service worker espera el cierre de las pestañas que usan la versión anterior antes de sustituir su caché.
+
+Para probar la PWA, inicia `npm run qa` en un perfil de navegador de prueba. Abre el diccionario una vez con conexión, espera a que el service worker controle la página, activa el modo sin conexión y recarga. Usa `npm run test:e2e` para comprobar también la actualización desde una compilación de la interfaz original en un origen desechable.
+
 El navegador puede borrar almacenamiento local según su política. La primera carga requiere conexión. Las copias de datos y los borradores locales no están cifrados por la aplicación, así que evita guardar borradores sensibles en dispositivos compartidos.
 
 ## Copias de seguridad
@@ -117,7 +134,14 @@ npx --yes wrangler@4 d1 export kogui-dictionary --remote --output ./kogui-backup
 
 ## Pruebas y límites
 
-`npm test` compila TypeScript y ejecuta pruebas de revisión, permisos, aislamiento, conflictos, autenticación y sincronización. Las pruebas de API usan un adaptador SQLite transaccional. La autenticación real con Google y el entorno Cloudflare requieren una prueba posterior con tus credenciales y recursos.
+`npm test` verifica los tipos, genera la interfaz y ejecuta las pruebas de búsqueda, persistencia, revisión, permisos, aislamiento, conflictos, autenticación y sincronización. Las pruebas de API usan un adaptador SQLite transaccional.
+
+```sh
+npx playwright install chromium webkit
+npm run test:e2e
+````
+
+Playwright ejecuta los flujos de cuentas y la PWA en Chromium de escritorio y WebKit con pantalla de iPhone. Usa una base D1 local desechable y un puerto independiente de `npm run qa`. Las pruebas de actualización construyen la interfaz original desde el historial de Git. Si usas un clon superficial, trae primero el commit base documentado en [el plan de migración](docs/migration/frontend/PLAN.md). La instalación en teléfonos físicos y el inicio de sesión real con Google requieren pruebas manuales.
 
 La versión de `jose` instalada para las pruebas locales es 5.2.3. Antes de publicar, actualiza a la versión mayor mantenida y vuelve a ejecutar las pruebas y la auditoría de dependencias.
 

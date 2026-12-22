@@ -1,5 +1,5 @@
 const fs = require("node:fs");
-const core = require("../src/dictionary-core.js");
+const core = require("../src/features/dictionary/core.mts");
 const snapshot = JSON.parse(fs.readFileSync("data/kogui-seed.json", "utf8"));
 const quote = s => "'" + String(s).replace(/'/g, "''") + "'";
 const directory = "backend/seed/generated";
