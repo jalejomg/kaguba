@@ -1,6 +1,6 @@
 # Frontend migration status
 
-State: `PREVIEW_DEPLOYMENT_IN_PROGRESS`
+State: `AWAITING_MANUAL_QA_APPROVAL`
 
 - Branch: `feature/frontend-preact-migration`
 - Baseline: `5b5b58f07f59efa3095087f0af3b8af1febaf271`
@@ -9,6 +9,8 @@ State: `PREVIEW_DEPLOYMENT_IN_PROGRESS`
 - The Preact, TypeScript and Vite implementation is integrated. Independent functional, offline, performance and security reviews completed. Remediation addressed redundant logout feedback, eager index allocation at startup, cross-platform cache paths and verification of the previous cache after a failed update.
 - A fresh locked install and final post-remediation validation passed 30 Node tests and 20 browser cases. Wrangler's build-only dry run succeeded.
 - Production builds are restricted to `main`, as confirmed through the Cloudflare build trigger. The dedicated preview Worker has no Git build trigger.
-- Next action: push the validated feature branch and publish its generated assets on the existing preview Worker.
-- Preview migration deployment: pending.
-- Manual QA approval: pending preview handoff.
+- Validated and pushed commit: `6d4c8dc0190539afd19661a71c27f5f34356a316`.
+- Preview deployment `3f5a5cb5-c6e8-42dc-93f4-3da532fc92dd` serves Worker version `662ad6ae-59a5-42ec-a687-7b420c8072a4` at 100% traffic. The new version preserves the prior backend fingerprint, bindings and asset routing. The production deployment ID matched the baseline after the preview release.
+- Live HTTP, Chromium and WebKit smoke verification passed. Build marker: `a7b62004ecb2ab05`.
+- Next action: manual QA on the deployed preview. The manual checklist is in [VALIDATION.md](VALIDATION.md).
+- Manual QA approval: pending for the deployed commit `6d4c8dc0190539afd19661a71c27f5f34356a316`. Production release requires explicit approval of that version.

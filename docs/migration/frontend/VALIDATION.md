@@ -36,6 +36,14 @@ Seven alternating runs per build used Playwright 1.66.1, Chromium 161.0.8219.4, 
 
 The normalized search index allocates on the first nonempty query. It uses about 2 MiB of additional retained heap after searching and remains available for the current snapshot. The separate seed transfers once on fresh startup and zero times on warm or offline startup.
 
+## Preview verification
+
+- The feature branch was pushed at `6d4c8dc0190539afd19661a71c27f5f34356a316`. The Cloudflare plugin uploaded the five changed static assets and reused the seven existing assets. Preview Worker version `662ad6ae-59a5-42ec-a687-7b420c8072a4` carries the full commit tag. Deployment `3f5a5cb5-c6e8-42dc-93f4-3da532fc92dd` serves that version at 100% of traffic as of 2026-12-22 20:11 UTC.
+- The preview backend script fingerprint, bindings, compatibility date and asset routing matched the previous preview version before activation. The production deployment remained `c97695e6-27be-40eb-8954-f95fb5769f27`, and `main` remained at the baseline. The deployment made no D1, identity, permissions, OAuth or other infrastructure changes.
+- Verified the live [preview application](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev) against the exact generated HTML and referenced assets. The manifest, icons, JavaScript, CSS, `/dictionary.json` and `/sw.js` matched the local build. The build marker was `a7b62004ecb2ab05`. CSP and the service worker no-cache header were present. Anonymous `/me` and dictionary change reads succeeded. `/qa` returned 404.
+- Fresh Chromium and WebKit iPhone-emulated contexts verified anonymous dictionary initialization, accent-insensitive local search, service worker registration, offline reload and offline search. The smoke tests issued no remote mutation requests. Real OAuth and authenticated writes remain manual QA checks.
+- The usual local `npm run qa` launcher served the unchanged role chooser and `/styles.css` with the final frontend on `http://localhost:8787`.
+
 ## Manual QA
 
 Physical Android/iPhone installation, standalone appearance, keyboard behavior and real Google OAuth require manual testing on the deployed preview. The automated browser emulation covers the same UI surfaces and upgrade mechanism on desktop engines.
@@ -44,5 +52,3 @@ Physical Android/iPhone installation, standalone appearance, keyboard behavior a
 - On a narrow phone screen, check loading, accent-insensitive search, translation and empty result states, clearing, dialog keyboard behavior and light/dark mode.
 - Go offline, relaunch the installed app and search. Reconnect and verify the revision status updates. Save and restore a draft while offline.
 - Verify Google sign-in, account menu and sign-out. Use the preview test accounts to verify contribution forms, own proposals, draft restoration, review decisions and notifications, and authorized administrator controls.
-
-Preview deployment and smoke verification are pending.
