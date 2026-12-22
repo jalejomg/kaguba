@@ -1,4 +1,4 @@
-# Diccionario Kogui/Español
+# Kaugian — Diccionario Kogui/Español
 
 PWA de búsqueda sin conexión con contribuciones, revisión y administración de permisos. La aplicación usa HTML, CSS y JavaScript, un Worker de Cloudflare en TypeScript y una base de datos D1.
 
@@ -51,7 +51,7 @@ La búsqueda funciona sin credenciales de Google. Para probar las cuentas y los 
 ## Google OAuth
 
 1. En Google Cloud Console, crea un cliente OAuth de tipo aplicación web. Configura la pantalla de consentimiento y los usuarios de prueba si la aplicación está en modo de prueba.
-2. Registra como URI de redirección exacta `http://localhost:8787/api/auth/callback` para desarrollo. Para producción agrega `https://TU-WORKER.workers.dev/api/auth/callback`, o la dirección HTTPS del dominio que utilices.
+2. Registra como URI de redirección exacta `http://localhost:8787/api/auth/callback` para desarrollo. Para producción agrega `https://kaugian.com/api/auth/callback`.
 3. Coloca el ID público del cliente en `GOOGLE_CLIENT_ID` de `wrangler.jsonc`.
 4. Copia `.dev.vars.example` a `.dev.vars` y escribe allí el secreto de cliente para desarrollo. No lo incluyas en Git.
 5. En producción configura el secreto con el comando siguiente después de crear el Worker.
@@ -74,7 +74,7 @@ Cada actualización de `main` ejecuta las pruebas, aplica las migraciones pendie
 
 ### Google en producción
 
-En el cliente OAuth de Google Cloud Console, agrega `https://kogui-dictionary.kogui-jalejomg.workers.dev/api/auth/callback` a las URI de redirección autorizadas. Conserva las URI de desarrollo y pruebas que sigas usando.
+En el cliente OAuth de Google Cloud Console, verifica que `https://kaugian.com/api/auth/callback` figure entre las URI de redirección autorizadas. Conserva las URI de desarrollo y pruebas que sigas usando.
 
 En **Settings → Variables and Secrets** del Worker de producción, guarda `GOOGLE_CLIENT_SECRET` como secreto. El ID público del cliente y el origen están en `wrangler.jsonc`. Después del primer inicio de sesión, asigna el administrador siguiendo la sección siguiente.
 
@@ -137,4 +137,6 @@ Documentación oficial
 - [Comandos de D1](https://developers.cloudflare.com/d1/cli-commands/)
 - [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
 
-El formulario anterior de Google y sus scripts se conservan en el repositorio como referencia. La aplicación publicada utiliza el flujo de propuestas de D1.
+## Guías
+
+Las guías de instalación y uso están en [guides](guides/).

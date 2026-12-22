@@ -28,3 +28,24 @@ backend/.build/
 backend/seed/generated/
 # Database exports may contain private data
 kogui-backup*.sql
+
+# Local IDE plans and generated artwork
+.junie/
+generated_images/
+
+# Local test databases and caches
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+coverage/
+.cache/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+*.log
+
+# Database exports
+*-backup*.sql
+*-backup*.sql.gz

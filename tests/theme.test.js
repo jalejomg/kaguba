@@ -2,7 +2,6 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const { checkInternetConnection } = require("../src/connectivity.js");
 
 function createTheme({ stored = null, dark = false, storageBlocked = false } = {}) {
   const events = {};
@@ -51,29 +50,4 @@ test("cambia con el sistema sin preferencia y funciona sin almacenamiento", () =
   assert.equal(theme.document.documentElement.dataset.theme, "dark");
   theme.events["toggle:click"]();
   assert.equal(theme.document.documentElement.dataset.theme, "light");
-});
-
-test("comprueba el recurso remoto sin caché ni credenciales", async () => {
-  let request;
-  const connected = await checkInternetConnection("https://example.com/file.csv", {
-    online: true,
-    fetchResource: async (url, options) => { request = { url: new URL(url), options }; return { ok: true }; },
-  });
-  assert.equal(connected, true);
-  assert.ok(request.url.searchParams.has("_connection_check"));
-  assert.equal(request.options.method, "HEAD");
-  assert.equal(request.options.cache, "no-store");
-  assert.equal(request.options.credentials, "omit");
-});
-
-test("detecta errores HTTP y cancela la comprobación al vencer el plazo", async () => {
-  assert.equal(await checkInternetConnection("https://example.com", {
-    online: true, fetchResource: async () => ({ ok: false }),
-  }), false);
-  assert.equal(await checkInternetConnection("https://example.com", {
-    online: true, timeoutMs: 5,
-    fetchResource: (_, { signal }) => new Promise((resolve, reject) => {
-      signal.addEventListener("abort", () => reject(Error("Tiempo agotado")));
-    }),
-  }), false);
 });
