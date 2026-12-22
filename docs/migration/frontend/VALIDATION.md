@@ -52,3 +52,12 @@ Physical Android/iPhone installation, standalone appearance, keyboard behavior a
 - On a narrow phone screen, check loading, accent-insensitive search, translation and empty result states, clearing, dialog keyboard behavior and light/dark mode.
 - Go offline, relaunch the installed app and search. Reconnect and verify the revision status updates. Save and restore a draft while offline.
 - Verify Google sign-in, account menu and sign-out. Use the preview test accounts to verify contribution forms, own proposals, draft restoration, review decisions and notifications, and authorized administrator controls.
+
+## Production release
+
+- The repository owner confirmed manual QA and approved exact preview commit `6d4c8dc0190539afd19661a71c27f5f34356a316` on 2026-12-22. A pinned release branch was used for [PR #5](https://github.com/jalejomg/kaugian/pull/5). The resulting `main` commit `a85ebcac3295151db3a5ed1c8fa0d75ad062a34c` contains the approved commit and its exact tree.
+- The clean locked install, `npm test` (30 tests) and the Chromium and WebKit suite (20 cases) passed again before merging. The production D1 migration ledger matched the release's complete migration directory.
+- Automatic Cloudflare Builds run `88df5fb4-697a-4593-9605-c271a53ed58e` for `main` passed all 30 CI tests and reported no migrations to apply. Deployment `81c9f83f-f465-4075-b7b7-ea1a26e1ef31` activated Worker version `3f4e7524-3b67-4de5-a79d-5c4f1f8825c1` at 100% traffic. The production backend fingerprint, runtime settings and bindings matched the previous version.
+- HTTP checks at [kaugian.com](https://kaugian.com/) matched the exact approved HTML, JavaScript, CSS, icons, manifest, seed and service worker bytes. CSP and the service worker no-cache header were present. Public API reads succeeded and the local QA route returned 404.
+- Fresh Chromium desktop and WebKit iPhone-emulated profiles initialized the dictionary, searched for an accented term, registered the service worker and searched after offline reload. An isolated Chromium profile upgraded from the live previous release on the same origin. The update waited behind an open form and preserved the local draft, theme and offline search. Smoke tests issued no production mutation requests.
+- The browsers reported that the existing CSP blocked Cloudflare's injected Web Analytics beacon. Application checks passed with no other online browser errors. The release retained the existing CSP and Cloudflare configuration.
