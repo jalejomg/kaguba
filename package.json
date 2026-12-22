@@ -5,8 +5,9 @@
   "scripts": {
     "build": "node scripts/build-site.cjs && tsc -p backend/tsconfig.json",
     "test": "npm run build && node --test tests/*.test.js",
-    "dev": "npm run build && npx --yes wrangler@4 dev",
-    "deploy": "npm run build && npx --yes wrangler@4 deploy",
+    "dev": "npm run build && wrangler dev --var APP_ORIGIN:http://localhost:8787",
+    "deploy": "npm run deploy:production",
+    "deploy:production": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy",
     "db:local": "npx --yes wrangler@4 d1 migrations apply kogui-dictionary --local",
     "db:remote": "npx --yes wrangler@4 d1 migrations apply kogui-dictionary --remote",
     "db:seed:local": "node scripts/seed-d1.cjs --local",
