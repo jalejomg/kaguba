@@ -8,6 +8,41 @@
 - The original scan and sort on Node 26.13.1, using the actual seed and median of ten samples after five warmups, took approximately 7.14 ms for `a`, 4.75 ms for `madre`, 5.11 ms for `árbol` and 4.51 ms for `zzyxyz`. These samples exclude debounce, DOM and network.
 - The production deployment ID before any migration deployment was `c97695e6-27be-40eb-8954-f95fb5769f27`. The previous preview used its separate D1 binding and the normal backend Worker.
 
-## Pending
+## Migrated validation
 
-Migrated build, strict type checking, browser parity, role workflows, upgrade, performance, independent security review and preview smoke tests are pending. Physical Android/iPhone installation and real Google OAuth require manual QA.
+- Final validation used `npm ci --offline --cache .cache/npm`, `npm test`, and `PLAYWRIGHT_BROWSERS_PATH=.cache/playwright-browsers npx --no-install playwright test`. The clean install and all 30 Node tests passed, including strict frontend and service worker types, Vite production output, unchanged backend compilation, seed integrity, API contracts, existing theme and draft compatibility, and permission and proposal rules. `wrangler deploy --dry-run` packaged the unchanged backend with the generated static directory without deploying it.
+- `PLAYWRIGHT_BROWSERS_PATH=.cache/playwright-browsers npm run test:e2e` passed 20 browser cases across Chromium desktop and WebKit iPhone 13 emulation. Coverage included all four contribution operations, a stale entry and reference refresh, draft restoration, versioned proposals and reversible decisions, dual editor approval, administrator approval and closure, permission grant and revoke, pending-count badge and pagination, and server-side authorization. The runner used a per-run temporary local D1 database.
+- PWA tests rebuilt the actual original commit and updated the same browser origin to the Vite build. Fresh install, offline restart, reconnect and sync, waiting behind an open form, failed install and recovery, theme and draft survival, unrelated cache preservation and API/QA cache exclusion were exercised in both engines. Storage tests independently verified existing version 1 records, atomic rollback, two-tab revision conflicts and in-memory fallback when IndexedDB is unavailable.
+- Independent visual review found zero differing pixels in 11 screenshot pairs in Chromium 161 at 320px and 1280px with equivalent local fixtures. Images cover loading, idle, results, empty search, guest menu, contribution dialog, and dark-mode results, admin menu, members, proposals and review. The full shipped dictionary produced equivalent count and ordering for four representative queries. Combining marks stay inside the highlighted letter. Search emitted zero additional API requests.
+- Independent security review found no migration-introduced critical or high-severity issues in the inspected application. Content is rendered as Preact text. Client code and storage contain no authentication secrets or tokens. The build retains the exact security headers, manifest, icons and seed. Production and preview use the regular backend; the isolated test service runs `backend/qa-worker.ts` on loopback only. The existing backend code, D1 migrations, Wrangler files, seed, source CSS and QA script were verified unchanged.
+- `npm audit --json` reported six pre-existing high-severity findings in the Wrangler development dependency tree, and five new moderate entries through the Preact preset’s development-only prerender dependency chain (`vite-prerender-plugin`, `node-html-parser`, `css-select` and `css-what`). Prerendering is unused. The audit reported zero critical findings or new high-severity entries. Unrelated toolchain upgrades are outside the migration scope.
+
+## Performance
+
+Seven alternating runs per build used Playwright 1.66.1, Chromium 161.0.8219.4, Pixel 5 emulation, 4× renderer CPU throttling, local static routes with the existing CSP, and the complete shipped dictionary. Startup is navigation to the dictionary ready status. Search timings include debounce, DOM commit and a layout read. Memory is retained JavaScript heap after forced collection. Network counts are server requests, including service worker installation.
+
+| Metric | Original | Migrated |
+|---|---:|---:|
+| Initial JS gzip | 10,641 B | 18,147 B |
+| HTML + JS + CSS gzip | 15,134 B | 20,932 B |
+| CSS gzip | 2,487 B | 2,301 B |
+| Seed gzip | 236,848 B | 236,848 B |
+| Cold / warm / offline ready | 1,157 / 436 / 423 ms | 1,152 / 450 / 444 ms |
+| Cold / warm / offline renderer tasks | 803 / 122 / 110 ms | 799 / 126 / 118 ms |
+| Cold / warm / offline server requests | 23 / 3 / 0 | 17 / 3 / 0 |
+| Cold / warm / offline API requests | 2 / 2 / 0 | 2 / 2 / 0 |
+| First broad search / narrow / repeated broad | 138 / 104 / 119 ms | 140 / 91 / 112 ms |
+| Cold heap before / after searching | 4.16 / 4.25 MiB | 4.23 / 6.31 MiB |
+
+The normalized search index allocates on the first nonempty query. It uses about 2 MiB of additional retained heap after searching and remains available for the current snapshot. The separate seed transfers once on fresh startup and zero times on warm or offline startup.
+
+## Manual QA
+
+Physical Android/iPhone installation, standalone appearance, keyboard behavior and real Google OAuth require manual testing on the deployed preview. The automated browser emulation covers the same UI surfaces and upgrade mechanism on desktop engines.
+
+- Install fresh from the preview in Android Chrome and iPhone Safari. Launch from the home screen. Where an old installation exists, verify upgrade, theme preference and saved drafts.
+- On a narrow phone screen, check loading, accent-insensitive search, translation and empty result states, clearing, dialog keyboard behavior and light/dark mode.
+- Go offline, relaunch the installed app and search. Reconnect and verify the revision status updates. Save and restore a draft while offline.
+- Verify Google sign-in, account menu and sign-out. Use the preview test accounts to verify contribution forms, own proposals, draft restoration, review decisions and notifications, and authorized administrator controls.
+
+Preview deployment and smoke verification are pending.

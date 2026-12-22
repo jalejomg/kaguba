@@ -14,7 +14,7 @@
 
 ## Architecture
 
-- Use Cloudflare Workers for the TypeScript API, Workers Static Assets for the web interface, and D1 for persistent data. Keep the client lightweight with HTML, CSS, and JavaScript.
+- Use Cloudflare Workers for the TypeScript API, Workers Static Assets for the web interface, and D1 for persistent data. Build the lightweight frontend with Preact, strict TypeScript, Vite, and native CSS.
 - Use one D1 database for the current and future dictionaries. Scope entries, memberships, permissions, proposals, reviews, and changes by dictionary ID. Enforce isolation in API authorization and database constraints. Each future dictionary has its own administrator and editors. Creating additional dictionaries in the interface is a later stage.
 - Use Google OpenID Connect for sign-in with authorization code flow, PKCE, state, and nonce. Verify ID tokens server-side and use secure HttpOnly session cookies. Check permissions on the server for every protected operation.
 - Store published changes with per-dictionary revisions. The service worker caches the app shell and IndexedDB stores the dictionary for offline search. Synchronize changes incrementally when connected.
