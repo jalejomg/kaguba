@@ -66,7 +66,7 @@ El servidor usa el flujo de código con PKCE, estado y nonce. Verifica la firma,
 
 El Worker de producción es `kogui-dictionary` y usa la base D1 del mismo nombre. La configuración de ambos está en `wrangler.jsonc`. El Worker de pruebas y su base `kogui-dictionary-preview` se mantienen separados.
 
-En Cloudflare, abre **Workers & Pages**, selecciona `kogui-dictionary` y conecta el repositorio desde **Settings → Builds**. Autoriza la aplicación de Cloudflare en GitHub para `jalejomg/kaguba`. Configura la rama de producción como `main`, el directorio raíz como `/`, el comando de compilación como `npm test` y el comando de despliegue como `npm run deploy:production`. Desactiva las vistas previas automáticas si no se necesitan.
+En Cloudflare, abre **Workers & Pages**, selecciona `kogui-dictionary` y conecta el repositorio desde **Settings → Builds**. Autoriza la aplicación de Cloudflare en GitHub para `jalejomg/kaugian`. Configura la rama de producción como `main`, el directorio raíz como `/`, el comando de compilación como `npm test` y el comando de despliegue como `npm run deploy:production`. Desactiva las vistas previas automáticas si no se necesitan.
 
 El token de compilación necesita permisos de escritura para Workers y D1 en la cuenta de producción. Si el token generado automáticamente no permite D1, selecciona un token de usuario con los permisos necesarios en la configuración de Builds. Los secretos del token se guardan en Cloudflare.
 
