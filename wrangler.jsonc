@@ -12,12 +12,12 @@
     {
       "binding": "DB",
       "database_name": "kogui-dictionary",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "472ddb72-8d31-402f-9358-35025f32d6aa",
       "migrations_dir": "backend/migrations"
     }
   ],
   "vars": {
-    "APP_ORIGIN": "http://localhost:8787",
-    "GOOGLE_CLIENT_ID": ""
+    "APP_ORIGIN": "https://kogui-dictionary.kogui-jalejomg.workers.dev",
+    "GOOGLE_CLIENT_ID": "1065365227041-3ectr4pffh14fj3qd5j8hc3bc4p60829.apps.googleusercontent.com"
   }
 }
