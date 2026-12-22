@@ -37,7 +37,7 @@ Here `D` is `/api/dictionaries/:dictionaryId`. Dictionary reads first verify dic
 
 Change payloads support `create_entry`, `update_word`, `add_translation` and `update_translation`. Word and translation lengths are 200 and 4,000 characters after trimming. New entries allow at most 20 translations. Existing-entry changes require the entry ID and current `baseVersion`. Translation updates also require the translation ID. Duplicate checks use NFKC, whitespace folding and lowercasing.
 
-Dynamic JSON uses `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` except logout, which has its own no-store/cookie response. OAuth redirects include `Referrer-Policy: no-referrer`; HTTPS cookies retain `__Host-`, Secure, HttpOnly, SameSite=Lax and Path=/. The session lifetime is seven days and the flow lifetime is 600 seconds. Preserve native response construction for these contracts.
+Dynamic JSON uses `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` except logout, which has its own no-store/cookie response. OAuth redirects include `Referrer-Policy: no-referrer`. HTTPS cookies retain `__Host-`, Secure, HttpOnly, SameSite=Lax and Path=/. The session lifetime is seven days and the flow lifetime is 600 seconds. Preserve native response construction for these contracts.
 
 API routing retains the `/api/` boundary, exact auth paths, dictionary slash normalization and raw IDs of 1–100 ASCII letters, digits, underscores or hyphens. Preserve the Spanish error envelope and status precedence, including origin, missing dictionary, session and proposal membership checks. Intercept Hono's implicit HEAD-to-GET dispatch before any GET operation.
 

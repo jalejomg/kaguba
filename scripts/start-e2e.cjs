@@ -1,14 +1,15 @@
 const { spawn, spawnSync } = require("node:child_process");
 const { mkdtempSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
-const { join } = require("node:path");
+const { dirname, join } = require("node:path");
 
 const host = "127.0.0.1";
 const port = process.env.KAUGIAN_E2E_PORT || "8791";
 const origin = `http://${host}:${port}`;
 const directory = mkdtempSync(join(tmpdir(), "kaugian-e2e-"));
 const persist = join(directory, "d1");
-const packageBin = require.resolve("wrangler/bin/wrangler.js");
+const manifest = require.resolve("wrangler/package.json");
+const packageBin = join(dirname(manifest), require(manifest).bin.wrangler);
 const env = {
   ...process.env,
   XDG_CONFIG_HOME: join(directory, "config"),

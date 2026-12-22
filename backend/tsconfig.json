@@ -4,5 +4,5 @@
     "lib": ["ES2022", "DOM"], "strict": true, "noEmitOnError": true,
     "outDir": ".build", "rootDir": ".", "skipLibCheck": true
   },
-  "include": ["*.ts"]
+  "include": ["**/*.ts"]
 }

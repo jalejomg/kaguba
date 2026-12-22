@@ -1,6 +1,6 @@
 # Hono migration release state
 
-State `STAGE_1_IN_PROGRESS`. The baseline on `main` is `a85ebcac3295151db3a5ed1c8fa0d75ad062a34c`, verified against GitHub and the last successful production build.
+State `STAGE_1_PREVIEW_DEPLOYMENT_IN_PROGRESS`. The baseline on `main` is `a85ebcac3295151db3a5ed1c8fa0d75ad062a34c`, verified against GitHub and the last successful production build.
 
 | Gate | Target | Branch | Explicit approval |
 |---|---|---|---|
