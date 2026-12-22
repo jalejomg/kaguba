@@ -1,62 +1,140 @@
 # Diccionario Kogui/Español
 
-Sitio estático y adaptable a móviles para buscar en ambas columnas de `dictionary/diccionario_kogui.csv`. La búsqueda se actualiza al escribir, encuentra coincidencias parciales en la palabra y su traducción, e ignora mayúsculas y tildes. Las entradas sin traducción se conservan.
+PWA de búsqueda sin conexión con contribuciones, revisión y administración de permisos. La aplicación usa HTML, CSS y JavaScript, un Worker de Cloudflare en TypeScript y una base de datos D1.
 
-## Estructura
+## Cómo funciona
 
-- `src/` contiene la página web, sus estilos, scripts, manifiesto e iconos.
-- `dictionary/` contiene el CSV y el script de extracción de palabras desde PDF.
+| Rol | Permisos |
+|---|---|
+| Visitante | Buscar en el diccionario y consultarlo sin conexión después de la primera carga |
+| Lector | Iniciar sesión, proponer palabras, correcciones y traducciones, revisar el estado de sus propuestas y editarlas mientras estén abiertas |
+| Editor | Lo anterior, publicar cambios directamente y aprobar o denegar propuestas ajenas |
+| Administrador | Lo anterior, aprobar de inmediato, cerrar propuestas sin aplicarlas y asignar o retirar permisos de editor |
 
-## Tema y conexión
+Dos editores distintos deben aprobar la misma versión para aplicarla automáticamente. Una denegación es una revisión que puede modificarse mientras la propuesta siga abierta. El administrador puede cerrarla mediante una acción independiente. Editar una propuesta crea otra versión y reinicia sus aprobaciones. Si cambió la entrada original, se requiere actualizar la referencia antes de aplicar la propuesta. No se incluye la eliminación de entradas.
 
-El botón de la esquina superior derecha cambia entre el modo claro y el oscuro. La elección se guarda en el dispositivo. Si no hay una elección guardada, se usa el tema del sistema.
+D1 guarda entradas con múltiples traducciones, permisos por diccionario, propuestas, revisiones y cambios publicados. Hay un administrador por diccionario después de su inicialización. La interfaz actual contiene solo Kogui/Español. La creación de otros diccionarios queda para una etapa posterior.
 
-Antes de abrir el formulario, el sitio comprueba la conexión con el CSV remoto de GitHub. Si no puede verificarla en cinco segundos, muestra un aviso y permite reintentar. La búsqueda sigue disponible sin conexión después de cargar el diccionario.
+## Requisitos
 
-## Ejecutar en localhost
+- Node.js 22 o posterior y npm
+- Python 3 para las pruebas de integración locales
+- Una cuenta de Cloudflare para desplegar y una aplicación OAuth de Google para iniciar sesión
 
-Desde la raíz del repositorio, inicia un servidor estático:
+## Desarrollo local
+
+### Pruebas manuales con cuentas locales
 
 ```sh
-python3 -m http.server 8000
+npm ci
+npm run qa
 ```
 
-Abre <http://localhost:8000/src/>. El servidor debe servir la raíz del repositorio para que la página pueda acceder al CSV de `dictionary/`. Se necesita un servidor local porque los navegadores no permiten instalar un service worker desde una página abierta como archivo. La primera visita necesita conexión: el sitio descarga el CSV, guarda una copia en `localStorage` y el service worker almacena los recursos para visitas posteriores sin conexión.
+Abre [http://localhost:8787/qa](http://localhost:8787/qa) para elegir visitante, lector, dos editores o administrador. La primera ejecución prepara una base D1 local independiente con el diccionario inicial. No se necesitan credenciales de Google para estas cuentas de prueba.
 
-## Actualizar el diccionario
+Vuelve a `/qa` para cambiar de cuenta. Para revisar desde dos cuentas al mismo tiempo, usa perfiles de navegador separados. Las sesiones de un mismo perfil se comparten entre pestañas. Los cambios se conservan en la base local de QA. Esta configuración es solo para pruebas locales y nunca debe desplegarse.
 
-Edita `dictionary/diccionario_kogui.csv` y conserva los encabezados `word,Español`. Al publicar los cambios en la rama `main` de este repositorio público, el sitio intentará leer la versión actual desde GitHub; si esa descarga no está disponible, usará el CSV incluido en el mismo sitio. Las sugerencias se revisan antes de editar el CSV.
+### Desarrollo con Google OAuth
 
-## Configurar el formulario de sugerencias
+```sh
+npm ci
+npm test
+npm run db:local
+npm run db:seed:local
+npm run dev
+```
 
-El sitio abre el formulario de Google configurado en `src/suggestion-form-config.js`. Actualmente usa el enlace prellenado y conserva el enlace público como alternativa. El formulario pide una palabra obligatoria y permite añadir un significado y comentarios opcionales. No modifica el CSV automáticamente.
+Abre la dirección que muestre Wrangler, normalmente `http://localhost:8787`. Si cambias archivos de `src/`, ejecuta `npm run build` antes de recargar el servidor de desarrollo.
 
-### Usar un formulario existente
+La búsqueda funciona sin credenciales de Google. Para probar las cuentas y los permisos desde el navegador, configura OAuth como se explica a continuación.
 
-Para prellenar los datos de cada sugerencia, abre el formulario en modo edición. En el menú de tres puntos, elige **Prellenar formulario** y escribe estos valores en las tres preguntas, en orden
+## Google OAuth
 
-1. `__KOGUI_WORD__`
-2. `__KOGUI_MEANING__`
-3. `__KOGUI_COMMENTS__`
+1. En Google Cloud Console, crea un cliente OAuth de tipo aplicación web. Configura la pantalla de consentimiento y los usuarios de prueba si la aplicación está en modo de prueba.
+2. Registra como URI de redirección exacta `http://localhost:8787/api/auth/callback` para desarrollo. Para producción agrega `https://TU-WORKER.workers.dev/api/auth/callback`, o la dirección HTTPS del dominio que utilices.
+3. Coloca el ID público del cliente en `GOOGLE_CLIENT_ID` de `wrangler.jsonc`.
+4. Copia `.dev.vars.example` a `.dev.vars` y escribe allí el secreto de cliente para desarrollo. No lo incluyas en Git.
+5. En producción configura el secreto con el comando siguiente después de crear el Worker.
 
-Genera el enlace sin acortarlo y pégalo en `window.KOGUI_SUGGESTION_FORM_TEMPLATE` dentro de `src/suggestion-form-config.js`. Sin esa configuración, el sitio redirige al enlace público y la persona escribe los datos manualmente. Comprueba el acceso sin sesión en una ventana privada.
+```sh
+npx --yes wrangler@4 secret put GOOGLE_CLIENT_SECRET
+```
 
-### Crear otro formulario
+El servidor usa el flujo de código con PKCE, estado y nonce. Verifica la firma, emisor, audiencia y vencimiento del ID token. La sesión se guarda en una cookie HttpOnly y Secure en HTTPS. Los permisos se consultan en D1 en cada operación protegida.
 
-1. Abre [Google Apps Script](https://script.google.com/) y crea un proyecto nuevo.
-2. Copia el contenido de `scripts/crear-formulario-sugerencias.gs` en el editor y guarda el proyecto.
-3. Ejecuta `crearFormularioSugerencias` y autoriza el acceso a Google Forms. El registro muestra el enlace de edición y una línea de configuración. Si vuelves a ejecutar la función en el mismo proyecto, reutilizará el formulario.
-4. Abre el enlace de edición. En la configuración de acceso de encuestados, selecciona **Cualquier persona con el enlace** y publica el formulario. Comprueba que no se recopilen correos ni se limite a una respuesta. Las cuentas de una organización pueden impedir el acceso anónimo.
-5. Copia la línea `window.KOGUI_SUGGESTION_FORM_TEMPLATE = ...;` del registro y úsala para reemplazar la asignación en `src/suggestion-form-config.js`.
-6. Recarga el sitio y prueba el enlace en una ventana privada sin iniciar sesión. Puedes activar las notificaciones desde **Respuestas** en el formulario.
+## Despliegue automático
 
-Evita cambiar los títulos o tipos de las preguntas creadas por el script. Si creas otro formulario, genera y copia su propia configuración. Las sugerencias requieren conexión. El enlace prellenado contiene la palabra y la traducción seleccionadas, que se comparten con Google al abrir el formulario.
+El Worker de producción es `kogui-dictionary` y usa la base D1 del mismo nombre. La configuración de ambos está en `wrangler.jsonc`. El Worker de pruebas y su base `kogui-dictionary-preview` se mantienen separados.
 
-Para ejecutar las pruebas locales de la interfaz y los enlaces, usa `node --test tests/*.test.js` desde la raíz del repositorio.
+En Cloudflare, abre **Workers & Pages**, selecciona `kogui-dictionary` y conecta el repositorio desde **Settings → Builds**. Autoriza la aplicación de Cloudflare en GitHub para `jalejomg/kaguba`. Configura la rama de producción como `main`, el directorio raíz como `/`, el comando de compilación como `npm test` y el comando de despliegue como `npm run deploy:production`. Desactiva las vistas previas automáticas si no se necesitan.
 
-## Instalar como PWA
+El token de compilación necesita permisos de escritura para Workers y D1 en la cuenta de producción. Si el token generado automáticamente no permite D1, selecciona un token de usuario con los permisos necesarios en la configuración de Builds. Los secretos del token se guardan en Cloudflare.
 
-- **Android:** abre el sitio en Chrome y elige «Instalar aplicación» o «Añadir a pantalla de inicio» en el menú del navegador.
-- **iPhone/iPad:** abre el sitio en Safari, toca Compartir y elige «Añadir a pantalla de inicio».
-- Para instalar en un teléfono desde un sitio publicado, debe servirse por HTTPS. `localhost` es una excepción segura para probar en el mismo dispositivo; una dirección local de red no siempre habilita la instalación ni el modo sin conexión.
-- Abre el sitio al menos una vez con conexión antes de usarlo sin conexión. En iOS, la instalación y las opciones disponibles dependen de la versión del sistema y del navegador.
+Cada actualización de `main` ejecuta las pruebas, aplica las migraciones pendientes de D1 y despliega el Worker. Una prueba o migración fallida detiene el despliegue. Las migraciones deben ser compatibles con la versión del Worker que sigue en servicio hasta que termine el despliegue. La importación inicial del diccionario se realiza una sola vez y queda fuera del proceso automático.
+
+### Google en producción
+
+En el cliente OAuth de Google Cloud Console, agrega `https://kogui-dictionary.kogui-jalejomg.workers.dev/api/auth/callback` a las URI de redirección autorizadas. Conserva las URI de desarrollo y pruebas que sigas usando.
+
+En **Settings → Variables and Secrets** del Worker de producción, guarda `GOOGLE_CLIENT_SECRET` como secreto. El ID público del cliente y el origen están en `wrangler.jsonc`. Después del primer inicio de sesión, asigna el administrador siguiendo la sección siguiente.
+
+### Despliegue manual
+
+Los comandos remotos modifican recursos de tu cuenta de Cloudflare. Confirma la cuenta y la base seleccionadas por Wrangler antes de ejecutarlos.
+
+```sh
+npx wrangler login
+npm run deploy
+```
+
+La importación inicial ya está preparada para la base de producción. Para inicializar otra base vacía, revisa el destino antes de ejecutar `npm run db:seed:remote`. El archivo `data/kogui-seed.json` fija los identificadores de las 26.010 entradas originales. No lo regeneres después del despliegue. Los cambios posteriores se guardan en D1 y se sincronizan por revisión.
+
+### Asignar el primer administrador
+
+La persona administradora inicia sesión una vez. Un operador con acceso a D1 identifica su UUID y comprueba que corresponde a la cuenta correcta.
+
+```sh
+npx --yes wrangler@4 d1 execute kogui-dictionary --remote --command "SELECT id,display_name,email FROM users ORDER BY created_at DESC LIMIT 20"
+npm run --silent admin:sql -- UUID_DEL_USUARIO > /tmp/kogui-admin.sql
+npx --yes wrangler@4 d1 execute kogui-dictionary --remote --file /tmp/kogui-admin.sql
+```
+
+El script solo asigna el administrador si aún no existe y el usuario ya pertenece al diccionario. Comprueba el resultado del `SELECT`. Para desarrollo sustituye `--remote` por `--local`. La interfaz permite al administrador promover o degradar editores. La transferencia o recuperación de la cuenta administradora requiere una operación controlada del operador de la base de datos.
+
+## Funcionamiento sin conexión
+
+El service worker guarda la interfaz y la copia inicial. IndexedDB conserva las entradas y la última revisión sincronizada. Al recuperar la conexión, la aplicación descarga los cambios posteriores en páginas y guarda cada página de forma atómica. Los borradores se pueden guardar en el dispositivo. Enviar propuestas, publicar cambios, revisar y administrar permisos requiere conexión.
+
+El navegador puede borrar almacenamiento local según su política. La primera carga requiere conexión. Las copias de datos y los borradores locales no están cifrados por la aplicación, así que evita guardar borradores sensibles en dispositivos compartidos.
+
+## Copias de seguridad
+
+Exporta D1 periódicamente y guarda el archivo en una ubicación privada. La exportación puede incluir datos de usuarios y sesiones. No lo publiques en Git.
+
+```sh
+npx --yes wrangler@4 d1 export kogui-dictionary --remote --output ./kogui-backup.sql
+```
+
+## Pruebas y límites
+
+`npm test` compila TypeScript y ejecuta pruebas de revisión, permisos, aislamiento, conflictos, autenticación y sincronización. Las pruebas de API usan un adaptador SQLite transaccional. La autenticación real con Google y el entorno Cloudflare requieren una prueba posterior con tus credenciales y recursos.
+
+La versión de `jose` instalada para las pruebas locales es 5.2.3. Antes de publicar, actualiza a la versión mayor mantenida y vuelve a ejecutar las pruebas y la auditoría de dependencias.
+
+```sh
+npm install jose@^6
+npm audit
+npm test
+```
+
+Workers y D1 tienen cuotas gratuitas. Si se supera una cuota diaria, las operaciones de API pueden fallar hasta que se restablezca. La búsqueda local y los recursos estáticos siguen disponibles cuando sus copias están almacenadas. Revisa el consumo en Cloudflare y prueba el tiempo de CPU de autenticación antes de abrir el servicio al público.
+
+Documentación oficial
+
+- [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+- [D1 y sus límites](https://developers.cloudflare.com/d1/platform/limits/)
+- [Precios de D1](https://developers.cloudflare.com/d1/platform/pricing/)
+- [Comandos de D1](https://developers.cloudflare.com/d1/cli-commands/)
+- [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+
+El formulario anterior de Google y sus scripts se conservan en el repositorio como referencia. La aplicación publicada utiliza el flujo de propuestas de D1.

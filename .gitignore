@@ -17,3 +17,14 @@ yarn-error.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Cloudflare and generated build output
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+public/
+backend/.build/
+backend/seed/generated/
+# Database exports may contain private data
+kogui-backup*.sql
