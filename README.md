@@ -62,25 +62,32 @@ npx --yes wrangler@4 secret put GOOGLE_CLIENT_SECRET
 
 El servidor usa el flujo de código con PKCE, estado y nonce. Verifica la firma, emisor, audiencia y vencimiento del ID token. La sesión se guarda en una cookie HttpOnly y Secure en HTTPS. Los permisos se consultan en D1 en cada operación protegida.
 
-## Despliegue
+## Despliegue automático
 
-Los comandos remotos modifican recursos de tu cuenta de Cloudflare. Ejecuta primero la preparación local y confirma la cuenta y base de datos seleccionadas por Wrangler.
+El Worker de producción es `kogui-dictionary` y usa la base D1 del mismo nombre. La configuración de ambos está en `wrangler.jsonc`. El Worker de pruebas y su base `kogui-dictionary-preview` se mantienen separados.
+
+En Cloudflare, abre **Workers & Pages**, selecciona `kogui-dictionary` y conecta el repositorio desde **Settings → Builds**. Autoriza la aplicación de Cloudflare en GitHub para `jalejomg/kaguba`. Configura la rama de producción como `main`, el directorio raíz como `/`, el comando de compilación como `npm test` y el comando de despliegue como `npm run deploy:production`. Desactiva las vistas previas automáticas si no se necesitan.
+
+El token de compilación necesita permisos de escritura para Workers y D1 en la cuenta de producción. Si el token generado automáticamente no permite D1, selecciona un token de usuario con los permisos necesarios en la configuración de Builds. Los secretos del token se guardan en Cloudflare.
+
+Cada actualización de `main` ejecuta las pruebas, aplica las migraciones pendientes de D1 y despliega el Worker. Una prueba o migración fallida detiene el despliegue. Las migraciones deben ser compatibles con la versión del Worker que sigue en servicio hasta que termine el despliegue. La importación inicial del diccionario se realiza una sola vez y queda fuera del proceso automático.
+
+### Google en producción
+
+En el cliente OAuth de Google Cloud Console, agrega `https://kogui-dictionary.kogui-jalejomg.workers.dev/api/auth/callback` a las URI de redirección autorizadas. Conserva las URI de desarrollo y pruebas que sigas usando.
+
+En **Settings → Variables and Secrets** del Worker de producción, guarda `GOOGLE_CLIENT_SECRET` como secreto. El ID público del cliente y el origen están en `wrangler.jsonc`. Después del primer inicio de sesión, asigna el administrador siguiendo la sección siguiente.
+
+### Despliegue manual
+
+Los comandos remotos modifican recursos de tu cuenta de Cloudflare. Confirma la cuenta y la base seleccionadas por Wrangler antes de ejecutarlos.
 
 ```sh
-npx --yes wrangler@4 login
-npx --yes wrangler@4 d1 create kogui-dictionary
-```
-
-Copia el `database_id` recibido a `wrangler.jsonc` en lugar del UUID de ceros. Configura `APP_ORIGIN` con el origen HTTPS exacto del Worker, sin barra final, y `GOOGLE_CLIENT_ID` con el ID público. Si aún no conoces la dirección `workers.dev`, puedes realizar un primer despliegue, consultar la URL y actualizar la configuración antes de habilitar el inicio de sesión.
-
-```sh
-npm run db:remote
-npm run db:seed:remote
+npx wrangler login
 npm run deploy
-npx --yes wrangler@4 secret put GOOGLE_CLIENT_SECRET
 ```
 
-La importación inicial usa archivos pequeños y se puede reintentar. Revisa los límites de escritura de tu plan si se detiene. Usa la importación solo para inicializar la base. El archivo `data/kogui-seed.json` fija los identificadores de las 26.010 entradas originales. No lo regeneres después del despliegue. Los cambios posteriores se guardan en D1 y se sincronizan por revisión.
+La importación inicial ya está preparada para la base de producción. Para inicializar otra base vacía, revisa el destino antes de ejecutar `npm run db:seed:remote`. El archivo `data/kogui-seed.json` fija los identificadores de las 26.010 entradas originales. No lo regeneres después del despliegue. Los cambios posteriores se guardan en D1 y se sincronizan por revisión.
 
 ### Asignar el primer administrador
 
