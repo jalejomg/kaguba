@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "build": "node scripts/build-site.cjs && tsc -p backend/tsconfig.json",
+    "build": "npm run typecheck:frontend && npm run build:frontend && tsc -p backend/tsconfig.json",
     "test": "npm run build && node --test tests/*.test.js",
     "dev": "npm run build && wrangler dev --var APP_ORIGIN:http://localhost:8787",
     "deploy": "npm run deploy:production",
@@ -13,13 +13,21 @@
     "db:seed:local": "node scripts/seed-d1.cjs --local",
     "db:seed:remote": "node scripts/seed-d1.cjs --remote",
     "admin:sql": "node scripts/bootstrap-admin.cjs",
-    "qa": "npm run build && node scripts/start-qa.cjs"
+    "qa": "npm run build && node scripts/start-qa.cjs",
+    "build:frontend": "node scripts/build-site.cjs",
+    "typecheck:frontend": "tsc -p tsconfig.json && tsc -p tsconfig.service-worker.json",
+    "dev:frontend": "vite",
+    "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
-    "jose": "5.2.3"
+    "jose": "5.2.3",
+    "preact": "10.29.8"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@preact/preset-vite": "2.10.6",
     "typescript": "5.9.2",
+    "vite": "7.3.8",
     "wrangler": "4.45.0"
   }
 }

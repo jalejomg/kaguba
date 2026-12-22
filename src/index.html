@@ -8,91 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Diccionario Kogui">
   <title>Diccionario Kogui/Español</title>
-  <script src="./theme.js"></script>
+  <!-- theme bootstrap -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=__STYLE_VERSION__">
-  <script src="./dictionary-core.js" defer></script>
-  <script src="./storage.js" defer></script>
-  <script src="./contributions.js?v=__BUILD_ID__" defer></script>
-  <script src="./app.js" defer></script>
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">K</span><span>Diccionario Kogui/Español</span></a>
-    <div class="header-actions">
-      <button id="notifications" class="icon-button notification-button" type="button" hidden aria-label="Propuestas pendientes" title="Propuestas pendientes">
-        <svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"></path>
-          <path d="M10 20a2 2 0 0 0 4 0"></path>
-        </svg>
-        <span id="notification-count" class="notification-count" aria-hidden="true">0</span>
-      </button>
-      <button id="theme-toggle" class="icon-button theme-toggle" type="button" role="switch" aria-label="Modo oscuro" aria-checked="false" title="Activar modo oscuro">
-        <svg class="theme-icon theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"></path></svg>
-        <svg class="theme-icon theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5a8.5 8.5 0 1 0 10.6 10.6Z"></path></svg>
-      </button>
-      <details id="account-menu" class="account-menu">
-        <summary class="icon-button" aria-label="Menú de cuenta" title="Menú de cuenta">
-          <svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="8" r="3.5"></circle>
-            <path d="M5 20v-1a7 7 0 0 1 14 0v1"></path>
-          </svg>
-        </summary>
-        <div class="menu-content">
-          <p id="account-status">Sin sesión</p>
-          <a id="login-link" class="suggestion-button" href="/api/auth/login?dictionary=kogui-es">Entrar con Google</a>
-          <button id="my-proposals" class="suggestion-button" type="button" hidden>Mis propuestas</button>
-          <button id="manage-users" class="suggestion-button" type="button" hidden>Administrar usuarios</button>
-          <button id="saved-draft" class="suggestion-button" type="button" hidden>Restaurar borrador</button>
-          <button id="logout" class="suggestion-button" type="button" hidden>Cerrar sesión</button>
-        </div>
-      </details>
-    </div>
-  </header>
-  <main class="page-content">
-    <section class="search-section" aria-labelledby="page-title">
-      <h1 id="page-title">Busca en el diccionario</h1>
-      <p class="intro">Busca palabras en kogui o español. La búsqueda ignora mayúsculas y tildes.</p>
-      <form id="search-form" class="search-form" role="search" autocomplete="off">
-        <label class="visually-hidden" for="search-input">Buscar una palabra</label>
-        <input id="search-input" name="q" type="search" placeholder="Escribe una palabra…" aria-controls="results" aria-describedby="result-count">
-        <button id="clear-search" class="clear-search" type="button" aria-label="Limpiar búsqueda" hidden>×</button>
-      </form>
-      <p id="result-count" class="result-count" aria-live="polite">Escribe para empezar a buscar.</p>
-      <p id="data-status" class="data-status" role="status">Cargando diccionario…</p>
-      <button id="sync-dictionary" class="suggestion-button" type="button">Actualizar diccionario</button>
-      <div class="new-word-suggestion">
-        <button id="new-word" class="suggestion-button" type="button">Agregar palabra</button>
-      </div>
-    </section>
-    <ul id="results" class="results" aria-label="Resultados de búsqueda"></ul>
-  </main>
-  <dialog id="change-dialog" aria-labelledby="change-title">
-    <h2 id="change-title">Contribuir</h2>
-    <form id="change-form">
-      <div id="change-fields"></div>
-      <p id="change-error" role="alert" hidden></p>
-      <button id="reload-entry" class="suggestion-button" type="button" hidden>Actualizar entrada de referencia</button>
-      <div class="dialog-actions">
-        <button id="change-cancel" class="suggestion-button secondary-button" type="button">Cancelar</button>
-        <button id="save-draft" class="suggestion-button secondary-button" type="button">Guardar borrador</button>
-        <button id="change-submit" class="suggestion-button primary-button" type="submit">Enviar propuesta</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="panel-dialog" aria-labelledby="panel-title">
-    <h2 id="panel-title"></h2>
-    <div id="panel-content"></div>
-    <div class="dialog-actions"><button id="panel-close" class="suggestion-button secondary-button" type="button">Cerrar</button></div>
-  </dialog>
-  <dialog id="review-dialog" aria-labelledby="review-title">
-    <h2 id="review-title">Propuesta</h2>
-    <div id="review-content"></div>
-    <p id="review-error" role="alert" hidden></p>
-    <div class="dialog-actions"><button id="review-close" class="suggestion-button secondary-button" type="button">Volver</button></div>
-  </dialog>
-  <footer class="site-footer"><p>Diccionario Kogui/Español · Disponible sin conexión después de la primera carga.</p></footer>
+  <div id="app"></div>
+  <script type="module" src="/app/main.tsx"></script>
 </body>
 </html>

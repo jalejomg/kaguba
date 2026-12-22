@@ -1,6 +1,6 @@
 // Run once when establishing a new database. Never regenerate IDs after deployment.
 const fs = require("node:fs");
-const core = require("../src/dictionary-core.js");
+const core = require("../src/features/dictionary/core.mts");
 const rows = core.parseDictionary(fs.readFileSync("dictionary/diccionario_kogui.csv", "utf8"));
 const entries = rows.map((row, i) => {
   const n = String(i + 1).padStart(6, "0");
