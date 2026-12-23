@@ -118,13 +118,15 @@ The migration preserves the previous Worker and change feed contract. The existi
 
 On December 23, the account had already used 78,281 of its 100,000 daily write rows. The migration and traffic switch are deferred until the December 24 00:00 UTC reset. Recheck shared usage, verify a fresh preview Time Travel bookmark, apply the preview migration, and confirm the previous Worker still serves the existing data before directing traffic to the candidate.
 
-The user's mobile navigation update is live on the Milestone 3 preview backend. Source `5c98897e851811f942634c5d9143b288e3bde97d` serves Worker version `254a7e48-583a-4c2f-9a34-82cc59b74f70` at 100% on deployment `2984c141-cfb8-4504-98a5-0f4da404018f`. The dictionary title opens the switcher, downloaded copies sort first, and the K logo opens the catalog. Eight navigation and platform browser tests passed across Chromium and iPhone-emulated WebKit. Live preview confirmed the switcher and icon-only catalog account control with its hover label.
+The user's mobile navigation update is live on the Milestone 3 preview backend. Source `b5f3f422d9f3d2453e73edb686491b02e0fb47b1` serves Worker version `f4572477-69d5-46e4-8220-f9b976e137f4` at 100% on deployment `01f36b13-c720-428e-bd8e-991a89e82c78`. The language pair opens the switcher, downloaded copies sort first, and the K logo opens the catalog. The catalog account control has an icon and a hover label. Chromium and iPhone-emulated WebKit passed the navigation, catalog and offline cases. Live preview showed the title and every row as two language names separated by a slash.
 
-The combined Milestone 4 candidate includes the same navigation from source `b1b9d03e88da56ff5744f0463754a97959bbd6e9`. It is staged as Worker version `43b1af58-1332-4276-906f-6494c25e6cd0` with zero traffic.
+The combined Milestone 4 candidate includes the same navigation from source `b2347ecc9e11d8a50634940a8c10c0a67c789c20`. It is staged as Worker version `be79e116-d82d-4b8c-b4f9-720a6711b95b` with zero traffic.
+
+The [preview import test dictionary](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev/kogui-qa-importacion) starts at revision zero. It shares Kogui as its primary language with Kogui/Spanish and uses a fictional target language registered only on preview.
 
 ### Manual Approval 4
 
-1. Sign in as a preview administrator and open the [QA dictionary](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev/qa-v3-demo-kogui). Choose **Importar vocabulario existente** in its account menu. Choose Kogui/Spanish as the source.
+1. Sign in as a preview administrator and open the [import test dictionary](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev/kogui-qa-importacion). Choose **Importar vocabulario existente** in its account menu. Choose Kogui/Spanish as the source.
 2. Search for a published headword by its exact prefix and import it. Verify the destination search shows the headword with no translations. Import the same form again and check that the count of existing forms increases without another destination revision.
 3. Choose multiple forms, import them, and compare the source and destination entries. Change a spelling only in the QA dictionary and confirm it stays unchanged in Kogui/Spanish.
 4. Use a small QA source with the same primary language or the isolated local QA browser scenario to exercise **Importar todo el origen**. After a batch has committed, pause or close the dialog and reopen it. Continue from the saved counts. Use an offline reload to verify the synchronized forms remain searchable.
