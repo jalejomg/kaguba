@@ -7,7 +7,7 @@ The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cb
 | 1. Data foundation | Manual Approval 1 on preview | Explicitly approved by the user |
 | 2. Platform | Manual Approval 2 on preview | Explicitly approved by the user |
 | 3. PWA and synchronization | Manual Approval 3 on preview | Explicitly approved by the user. Physical-device QA remains pending. |
-| 4. Vocabulary import | Manual Approval 4 on preview | Candidate staged. Preview migration awaits D1 quota reset. |
+| 4. Vocabulary import | Manual Approval 4 on preview | Deployed and technically verified. Awaiting explicit approval. |
 | 5. Integrated candidate | Explicit approval to merge and deploy production | Awaiting Milestone 4 |
 | 6. Production rollout | Final manual acceptance with the installed PWA and physical devices | Awaiting release approval |
 
@@ -112,17 +112,22 @@ Batches process up to 50 distinct forms. D1 rechecks destination authority and b
 
 The UTC-day application limit is 4,000 attempted forms per D1 environment, including skipped forms. Quota, connectivity and permissions can pause a job at its last committed batch. After a daily limit, reopen the job after 00:00 UTC. Free-tier limits are shared by preview, production and other account traffic. [Cloudflare D1 pricing and limits](https://developers.cloudflare.com/d1/platform/pricing/).
 
-Run `npm run build` and `node scripts/benchmark-vocabulary-import.cjs` to reproduce full-seed D1 metering in a disposable local runtime. With the repository seed, the index migration measured approximately 52,000 write rows and 105,000 read rows. Apply it on a UTC day with room for that cost and other D1 traffic. Do not combine the full original-word backfill and index creation in one Free-tier day. The benchmark completed 25,982 distinct forms in seven simulated quota days, with about 44,240 writes on each full import day. Cloudflare charges index writes in addition to table writes.
+Run `npm run build` and `node scripts/benchmark-vocabulary-import.cjs` to reproduce full-seed D1 metering in a disposable local runtime. The index migration measured 52,038 write rows and 104,877 read rows. Schedule the original-word backfill and index creation on separate Free-tier UTC days with room for other D1 traffic. The benchmark completed 25,982 distinct forms in seven simulated quota days, with about 44,240 writes on each full import day. The largest batch read 1,278 rows and wrote 553 rows. Cloudflare charges index writes in addition to table writes.
 
-The migration preserves the previous Worker and change feed contract. The existing publication path assigns revisions and maintains historical entry payloads. A preview Worker rollback can retain the schema, job checkpoints and any published imports. The Milestone 3 Worker still serves and synchronizes those entries. It has no import controls.
+The migration preserves the previous Worker and change feed contract. The existing publication path assigns revisions and maintains historical entry payloads. A preview Worker rollback to version `f4572477-69d5-46e4-8220-f9b976e137f4` can retain the schema, job checkpoints, published imports, and mobile navigation. The earlier Worker continues serving and synchronizing published entries.
 
-On December 23, the account had already used 78,281 of its 100,000 daily write rows. The migration and traffic switch are deferred until the December 24 00:00 UTC reset. Recheck shared usage, verify a fresh preview Time Travel bookmark, apply the preview migration, and confirm the previous Worker still serves the existing data before directing traffic to the candidate.
+On December 23, the account had already used 78,281 of its 100,000 daily write rows. The user upgraded to Workers Paid and asked to continue. The Workers dashboard showed Paid as the current plan before the migration. This milestone uses the existing preview Worker and D1 bindings.
 
 The user's mobile navigation update is live on the Milestone 3 preview backend. Source `b5f3f422d9f3d2453e73edb686491b02e0fb47b1` serves Worker version `f4572477-69d5-46e4-8220-f9b976e137f4` at 100% on deployment `01f36b13-c720-428e-bd8e-991a89e82c78`. The language pair opens the switcher, downloaded copies sort first, and the K logo opens the catalog. The catalog account control has an icon and a hover label. Chromium and iPhone-emulated WebKit passed the navigation, catalog and offline cases. Live preview showed the title and every row as two language names separated by a slash.
 
-The combined Milestone 4 candidate includes the same navigation from source `b2347ecc9e11d8a50634940a8c10c0a67c789c20`. It is staged as Worker version `be79e116-d82d-4b8c-b4f9-720a6711b95b` with zero traffic.
+### Milestone 4 preview verification
 
-The [preview import test dictionary](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev/kogui-qa-importacion) starts at revision zero. It shares Kogui as its primary language with Kogui/Spanish and uses a fictional target language registered only on preview.
+- Applied `0004_vocabulary_imports.sql` and its migration record after verifying a preview Time Travel bookmark. Cloudflare measured 104,888 row reads and 52,042 row writes. The previous Worker still served the original dictionary and unchanged revision-zero feed after migration. D1 verified 26,010 Kogui/Spanish entries, 1,904 translations, 25,982 shared forms before the import, zero invalid links, and zero foreign-key violations.
+- Deployment `310b30cb-f6a6-4198-bfbc-16808ef6f175` serves Worker version `be79e116-d82d-4b8c-b4f9-720a6711b95b` at 100% from source `b2347ecc9e11d8a50634940a8c10c0a67c789c20` on `feature/kaugian-v3`. It includes the requested mobile navigation and language-pair labels.
+- On live preview, a signed-in administrator imported one word, then two additional words while skipping one existing form. The [preview import test dictionary](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev/kogui-qa-importacion) has three entries and zero translations. Correcting `jabak` to `jabak-qa` there advanced the test dictionary to revision four and retained the original Kogui/Spanish spelling and revision. The two other forms still reference their original shared IDs.
+- Live HTTPS checks matched the shipped assets, original seed and PWA manifest. The import routes rejected anonymous access and the local QA routes were unavailable. Chromium and iPhone-emulated WebKit synchronized the four test revisions and found the corrected word after an offline reload.
+- The strict build, all 55 Node tests, and all 32 Chromium and iPhone-emulated WebKit cases passed. Local verification exercised a full import, resumption after an interrupted batch, competing jobs and direct edits, access changes, exact spelling, and the daily application quota. The unchanged lockfile audit reported zero dependency vulnerabilities.
+- Production verification was read-only. Its migration record showed `0001_initial.sql` and its Worker deployment remained `419360f2-55a4-49c1-89f9-c8c183d31b4f`.
 
 ### Manual Approval 4
 
