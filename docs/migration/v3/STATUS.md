@@ -7,7 +7,7 @@ The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cb
 | 1. Data foundation | Manual Approval 1 on preview | Explicitly approved by the user |
 | 2. Platform | Manual Approval 2 on preview | Explicitly approved by the user |
 | 3. PWA and synchronization | Manual Approval 3 on preview | Explicitly approved by the user. Physical-device QA remains pending. |
-| 4. Vocabulary import | Manual Approval 4 on preview | In progress |
+| 4. Vocabulary import | Manual Approval 4 on preview | Candidate staged. Preview migration awaits D1 quota reset. |
 | 5. Integrated candidate | Explicit approval to merge and deploy production | Awaiting Milestone 4 |
 | 6. Production rollout | Final manual acceptance with the installed PWA and physical devices | Awaiting release approval |
 
@@ -115,6 +115,12 @@ The UTC-day application limit is 4,000 attempted forms per D1 environment, inclu
 Run `npm run build` and `node scripts/benchmark-vocabulary-import.cjs` to reproduce full-seed D1 metering in a disposable local runtime. With the repository seed, the index migration measured approximately 52,000 write rows and 105,000 read rows. Apply it on a UTC day with room for that cost and other D1 traffic. Do not combine the full original-word backfill and index creation in one Free-tier day. The benchmark completed 25,982 distinct forms in seven simulated quota days, with about 44,240 writes on each full import day. Cloudflare charges index writes in addition to table writes.
 
 The migration preserves the previous Worker and change feed contract. The existing publication path assigns revisions and maintains historical entry payloads. A preview Worker rollback can retain the schema, job checkpoints and any published imports. The Milestone 3 Worker still serves and synchronizes those entries. It has no import controls.
+
+On December 23, the account had already used 78,281 of its 100,000 daily write rows. The migration and traffic switch are deferred until the December 24 00:00 UTC reset. Recheck shared usage, verify a fresh preview Time Travel bookmark, apply the preview migration, and confirm the previous Worker still serves the existing data before directing traffic to the candidate.
+
+The user's mobile navigation update is live on the Milestone 3 preview backend. Source `5c98897e851811f942634c5d9143b288e3bde97d` serves Worker version `254a7e48-583a-4c2f-9a34-82cc59b74f70` at 100% on deployment `2984c141-cfb8-4504-98a5-0f4da404018f`. The dictionary title opens the switcher, downloaded copies sort first, and the K logo opens the catalog. Eight navigation and platform browser tests passed across Chromium and iPhone-emulated WebKit. Live preview confirmed the switcher and icon-only catalog account control with its hover label.
+
+The combined Milestone 4 candidate includes the same navigation from source `b1b9d03e88da56ff5744f0463754a97959bbd6e9`. It is staged as Worker version `43b1af58-1332-4276-906f-6494c25e6cd0` with zero traffic.
 
 ### Manual Approval 4
 

@@ -12,6 +12,7 @@
 - Register canonical languages with stable IDs. Allow at most one dictionary per unordered pair, including suspended dictionaries. Keep the dictionary slug and primary-to-target direction immutable. Approved dictionaries start empty, and the applicant becomes its administrator.
 - Public onboarding guides should avoid disclosing roles. Keep the review tutorial separate from general user guidance.
 - Use the green and cream visual language of the app and guides, with restrained gold accents in illustrations. Keep the interface responsive on phones and laptops.
+- Make the dictionary title the switcher and the K logo the header link to the catalog. Show downloaded dictionaries first. Use meaningful icons for mobile navigation and catalog controls, with accessible names and desktop hover labels.
 - Keep the dictionary installable as a PWA. Search works offline after the first online load. Local drafts are supported, while sign-in, submission, publication, review, and permission changes require connectivity.
 
 ## Architecture
