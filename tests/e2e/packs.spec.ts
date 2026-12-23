@@ -66,7 +66,7 @@ test("standalone launch, selective packs, offline switching, removal and reconne
 
     await localCards.locator("article").filter({hasText:first.name}).getByRole("link",{name:"Abrir sin conexión"}).click();
     await find(page,word);
-    const switcher = page.getByLabel("Diccionario " + first.name + "/Español", { exact: true });
+    const switcher = page.locator(".dictionary-switcher summary").getByText(first.name + "/Español", { exact: true });
     await switcher.click();
     const dictionaryMenu = page.getByRole("navigation", { name: "Cambiar diccionario" });
     const rows = dictionaryMenu.getByRole("listitem");
@@ -74,8 +74,8 @@ test("standalone launch, selective packs, offline switching, removal and reconne
     await expect(rows.nth(1)).toContainText(second.name);
     await expect(rows.nth(1).getByRole("img", { name: "Disponible sin conexión" })).toBeVisible();
     const thirdRow = rows.filter({ hasText: third.name });
-    const download = thirdRow.getByRole("button", { name: "Descargar Diccionario " + third.name + "/Español" });
-    await expect(download).toHaveAttribute("title", "Descargar Diccionario " + third.name + "/Español");
+    const download = thirdRow.getByRole("button", { name: "Descargar " + third.name + "/Español" });
+    await expect(download).toHaveAttribute("title", "Descargar " + third.name + "/Español");
     await download.click();
     await expect(thirdRow.getByRole("img", { name: "Disponible sin conexión" })).toBeVisible();
     await expect(page).toHaveURL(new RegExp("/" + first.slug + "$"));
@@ -84,7 +84,7 @@ test("standalone launch, selective packs, offline switching, removal and reconne
     await page.reload();
     await find(page,word);
     await switcher.click();
-    await dictionaryMenu.getByRole("link", { name: "Diccionario " + second.name + "/Español" }).click();
+    await dictionaryMenu.getByRole("link", { name: second.name + "/Español", exact: true }).click();
     await expect(page).toHaveURL(new RegExp("/"+second.slug+"$"));
     await expect(page.getByText("Este diccionario aún no tiene entradas.",{exact:false})).toBeVisible();
     await page.getByRole("button",{name:"Agregar palabra"}).click();

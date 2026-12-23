@@ -8,6 +8,10 @@ import { packSummary, usePacks } from "./usePacks";
 
 const alphabetically = new Intl.Collator("es");
 
+function pairName(item: CatalogDictionary) {
+  return item.primaryName + "/" + item.targetName;
+}
+
 export function DictionarySwitcher({ online }: { online: boolean }) {
   const { summary } = useDictionaryContext();
   const { packs, storageError } = usePacks();
@@ -70,11 +74,11 @@ export function DictionarySwitcher({ online }: { online: boolean }) {
   const entries = new Map([[summary.id, summary], ...published]);
   for (const [id, item] of downloaded) if (!entries.has(id)) entries.set(id, item);
   const items = [...entries.values()].filter(item => !local.get(item.id)?.unavailable || published.has(item.id))
-    .sort((a, b) => Number(downloaded.has(b.id)) - Number(downloaded.has(a.id)) || alphabetically.compare(a.name, b.name));
+    .sort((a, b) => Number(downloaded.has(b.id)) - Number(downloaded.has(a.id)) || alphabetically.compare(pairName(a), pairName(b)));
 
   return <details class="dictionary-switcher" ref={panel} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary ref={button} aria-label={summary.name} title="Cambiar diccionario">
-      <span>{summary.name}</span><ActionIcon name="chevron"/>
+    <summary ref={button} title="Cambiar diccionario">
+      <span>{pairName(summary)}</span><ActionIcon name="chevron"/>
     </summary>
     <nav class="dictionary-switcher-panel" aria-label="Cambiar diccionario">
       {storageError && <p role="status">No se pudo consultar el almacenamiento local.</p>}
@@ -83,15 +87,16 @@ export function DictionarySwitcher({ online }: { online: boolean }) {
           const current = summary.id === item.id;
           const ready = downloaded.has(item.id);
           const job = jobs[item.id];
-          const downloadTitle = (local.get(item.id)?.complete === false ? "Reanudar descarga de " : "Descargar ") + item.name;
+          const name = pairName(item);
+          const downloadTitle = (local.get(item.id)?.complete === false ? "Reanudar descarga de " : "Descargar ") + name;
           return <li key={item.id}>
             <div class="dictionary-switcher-row">
-              {online || ready ? <a href={"/" + item.slug} aria-current={current ? "page" : undefined}>{item.name}</a>
-                : <span>{item.name}</span>}
+              {online || ready ? <a href={"/" + item.slug} aria-current={current ? "page" : undefined}>{name}</a>
+                : <span>{name}</span>}
               {ready ? <span class="downloaded-icon" role="img" aria-label="Disponible sin conexión" title="Disponible sin conexión">
                 <ActionIcon name="downloaded"/>
               </span> : job?.running ? <button class="icon-button" type="button" onClick={() => cancel(item.id)}
-                aria-label={"Pausar descarga de " + item.name} title={"Pausar descarga de " + item.name}><ActionIcon name="pause"/></button>
+                aria-label={"Pausar descarga de " + name} title={"Pausar descarga de " + name}><ActionIcon name="pause"/></button>
                 : <button class="icon-button" type="button" disabled={!online || current} onClick={() => download(item)}
                   aria-label={downloadTitle} title={downloadTitle}><ActionIcon name="download"/></button>}
             </div>
