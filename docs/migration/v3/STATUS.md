@@ -1,10 +1,10 @@
 # Kaugian v3 release status
 
-Milestone 1 is in progress on `feature/kaugian-v3`, based on GitHub `main` at `33bd94e63fd7258261dbdf7b0e933ad3d876a3fc`.
+Milestone 1 is deployed to [preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev) and awaits Manual Approval 1. The deployed source is `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` on `feature/kaugian-v3`, based on GitHub `main` at `33bd94e63fd7258261dbdf7b0e933ad3d876a3fc`.
 
 | Milestone | Required decision | State |
 |---|---|---|
-| 1. Data foundation | Manual Approval 1 on preview | Pending deployment and QA |
+| 1. Data foundation | Manual Approval 1 on preview | Deployed and technically verified. Manual QA pending. |
 | 2. Platform | Manual Approval 2 on preview | Awaiting Milestone 1 |
 | 3. PWA and synchronization | Manual Approval 3 on preview | Awaiting Milestone 2 |
 | 4. Vocabulary import | Manual Approval 4 on preview | Awaiting Milestone 3 |
@@ -40,3 +40,21 @@ Cloudflare's account dashboard showed 1,242 of 100,000 daily Worker requests, 1.
 For each remote run, check the UTC-day counters and recent baseline traffic before proceeding. Budget for up to three charged writes per entry with a new form, plus the per-batch checkpoint and schema/index metadata. Use the response's `rows_written` and `rows_read` to track the run alongside account usage. Preserve at least 20,000 writes of daily headroom, pause on temporary errors or reduced headroom, and resume on a later UTC day when necessary. Confirm usage again before any separate production run. [D1 metrics](https://developers.cloudflare.com/d1/observability/metrics-analytics/).
 
 Before production migration, verify a recovery point and the known-good Worker deployment under the release approval. If application compatibility fails, roll back the Worker code and keep the additive schema, preserving new changes. The backfill can stop at its last committed batch. Any database restore requires a separate incident decision and review of changes made since the recovery point.
+
+## Milestone 1 preview verification
+
+- On 2026-12-23, applied migration `0002_shared_vocabulary.sql` and its Wrangler-compatible bookkeeping row atomically to preview D1. The schema used 45 measured row writes. Cloudflare returned a preview Time Travel bookmark before the migration. The previous Worker still returned the original entry, session and change payloads after the schema migration, before backfill.
+- The completed backfill used 66 batches, 364,402 D1 row reads and 78,040 D1 row writes. Retrying the completed statement wrote zero rows. Post-migration checks found 26,010 valid entry links to 25,982 word forms, zero duplicate forms, zero foreign-key violations and revision 0. Before and after, fingerprints matched for every original dictionary and entry field and for the translations, users, memberships, permissions, proposals, versions, reviews, changes and authentication tables.
+- Preview deployment `4b0818f9-3954-4de3-9a25-179655db5c04` serves Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746` at 100%. Cloudflare verified the same script content as annotated upload `8c3b3818-0a07-4716-9a4e-9c09e2525365`. The shell, seed and manifest bytes match the build. Static files are served directly, with only `/api/*` configured to run Worker code first. HTTPS checks verified security and service-worker headers, unchanged API responses, authorization, and preview QA route isolation. [Cloudflare direct uploads](https://developers.cloudflare.com/workers/static-assets/direct-upload/).
+- `npm test` passed the build, strict typechecks and all 46 Node tests. SQLite checks covered all seed entries, historical record comparisons, shared spelling isolation, rollback/retry, and concurrent legacy edits and backfill. `npm run test:e2e` passed all 22 tests on Chromium and iPhone-emulated WebKit with disposable D1, including concurrent approvals and publication. The lockfile audit reported zero vulnerabilities. The newer direct releases reported by npm were major versions of Preact, Vite, TypeScript and the Preact refresh integration. The project retained its existing compatible versions.
+- Live preview searches worked online and offline in Chromium and iPhone-emulated WebKit. The persistent local profile at `.cache/v3-legacy-preview-profile` holds the pre-migration preview shell `3250f426ece1881f`, 26,010 IndexedDB entries at revision 0 and a guest draft. The same profile retained offline search and the draft after deployment. Actual Google sign-in and physical device testing remain manual. Preview had one administrator and zero editors at baseline, so the two-editor workflow and the distinction between editor and administrator were verified in local QA.
+- Production access was read-only. The production deployment remained `419360f2-55a4-49c1-89f9-c8c183d31b4f`. Preview code rollback can reactivate `dd2b3a89-eee0-4188-a9fc-747cc599b69e` while keeping the additive schema and all committed links.
+
+### Manual Approval 1
+
+1. Open preview without signing in and search for both Kogui spellings and a Spanish translation such as “madre”. Check the initial data status and refresh.
+2. Sign in with Google on preview. Create a test proposal, find it in your proposals, edit it, and check that the revised version appears.
+3. Exercise review and roles on preview with eligible accounts or in local `npm run qa` if editor accounts are unavailable. Confirm that a denial leaves the proposal open, two distinct approvals apply the same version, and an administrator can manage editor roles. Check that publication advances the revision once.
+4. Save a local draft. Go offline, reload, and confirm that search and the draft survive. Reconnect and verify the dictionary status.
+
+Record the user's explicit decision against the deployed source and Worker version before starting Milestone 2.
