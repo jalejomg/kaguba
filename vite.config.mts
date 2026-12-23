@@ -1,12 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { defineConfig, transformWithEsbuild } from "vite";
-import preact from "@preact/preset-vite";
+import prefresh from "@prefresh/vite";
 
 export default defineConfig({
   root: "src",
   publicDir: "static",
+  esbuild: { jsx: "automatic", jsxImportSource: "preact" },
+  optimizeDeps: { include: ["preact", "preact/jsx-runtime", "preact/jsx-dev-runtime"] },
   plugins: [
-    preact(),
+    prefresh(),
     {
       name: "kaugian-static-entry",
       transformIndexHtml(html) {

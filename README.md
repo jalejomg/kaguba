@@ -1,6 +1,6 @@
 # Kaugian — Diccionario Kogui/Español
 
-PWA de búsqueda sin conexión con contribuciones, revisión y administración de permisos. La interfaz usa Preact, TypeScript estricto, Vite y CSS nativo. La API usa un Worker de Cloudflare en TypeScript y una base de datos D1.
+PWA de búsqueda sin conexión con contribuciones, revisión y administración de permisos. La interfaz usa Preact, TypeScript estricto, Vite y CSS nativo. La API usa Hono en un Worker de Cloudflare en TypeScript y una base de datos D1.
 
 ## Cómo funciona
 
@@ -17,7 +17,7 @@ D1 guarda entradas con múltiples traducciones, permisos por diccionario, propue
 
 ## Requisitos
 
-- Node.js 22.18 o posterior y npm
+- Node.js 22.19 o posterior y npm
 - Python 3 para las pruebas de integración locales
 - Una cuenta de Cloudflare para desplegar y una aplicación OAuth de Google para iniciar sesión
 
@@ -60,6 +60,14 @@ npm run dev
 Abre la dirección que muestre Wrangler, normalmente `http://localhost:8787`. Si cambias archivos de `src/`, ejecuta `npm run build:frontend` antes de recargar el servidor de desarrollo.
 
 La búsqueda funciona sin credenciales de Google. Para probar las cuentas y los permisos desde el navegador, configura OAuth como se explica a continuación.
+
+### Arquitectura de la API
+
+`backend/worker.ts` entrega los recursos estáticos y delega las rutas de `/api/` a Hono. `backend/app.ts` registra los módulos de autenticación, diccionarios, miembros y contribuciones. `backend/http/` concentra las comprobaciones de origen, sesión e identificadores, la lectura acotada de JSON y la conversión de errores a respuestas. Las rutas públicas de diccionario no consultan sesiones.
+
+Los servicios de cada módulo consultan D1 mediante sentencias preparadas. Conserva los lotes atómicos al cambiar propuestas, revisiones y permisos. La publicación pasa por `applied_changes` para que los disparadores de D1 comprueben versiones, permisos y aprobaciones y registren la revisión publicada. `backend/auth.ts` conserva el flujo de Google y las sesiones. `backend/qa-worker.ts` crea sesiones únicamente en QA local.
+
+Ejecuta `npm test` para compilar y probar los contratos HTTP, OAuth con respuestas simuladas y transacciones SQLite. `npm run test:e2e` incluye pruebas de concurrencia sobre D1 local y regresiones de la interfaz y la PWA. El registro de resultados y despliegues está en [la documentación de migración](docs/migration/backend/VALIDATION.md).
 
 ## Google OAuth
 
@@ -139,17 +147,11 @@ npx --yes wrangler@4 d1 export kogui-dictionary --remote --output ./kogui-backup
 ```sh
 npx playwright install chromium webkit
 npm run test:e2e
-````
+```
 
 Playwright ejecuta los flujos de cuentas y la PWA en Chromium de escritorio y WebKit con pantalla de iPhone. Usa una base D1 local desechable y un puerto independiente de `npm run qa`. Las pruebas de actualización construyen la interfaz original desde el historial de Git. Si usas un clon superficial, trae primero el commit base documentado en [el plan de migración](docs/migration/frontend/PLAN.md). La instalación en teléfonos físicos y el inicio de sesión real con Google requieren pruebas manuales.
 
-La versión de `jose` instalada para las pruebas locales es 5.2.3. Antes de publicar, actualiza a la versión mayor mantenida y vuelve a ejecutar las pruebas y la auditoría de dependencias.
-
-```sh
-npm install jose@^6
-npm audit
-npm test
-```
+La verificación de tokens usa `jose` 6 con Web Crypto. Ejecuta `npm audit` para revisar los avisos de seguridad del árbol de dependencias de npm.
 
 Workers y D1 tienen cuotas gratuitas. Si se supera una cuota diaria, las operaciones de API pueden fallar hasta que se restablezca. La búsqueda local y los recursos estáticos siguen disponibles cuando sus copias están almacenadas. Revisa el consumo en Cloudflare y prueba el tiempo de CPU de autenticación antes de abrir el servicio al público.
 
