@@ -64,3 +64,13 @@ Local disposable startup was 3.13 s for the baseline and 1.35 s for the candidat
 
 - Verified the live preview version and source commit against the approval, and confirmed that remote `main` remained at the approved Stage 1 baseline. The proposed application tree matched preview. Only files under `docs/migration/` differed.
 - The existing preview and production D1 bindings matched their Stage 1 configuration. A read-only production D1 query returned `0001_initial.sql`, the sole checked-in migration. The unchanged Cloudflare Builds trigger deploys `main` after `npm test`.
+
+## Production release
+
+- Before merging, reran the locked install, `npm test` (45 tests) and the full Chromium/WebKit Playwright suite (22 cases). Wrangler's production dry run produced the same Worker bytes and generated static assets as the approved preview. GitHub reported [PR #7](https://github.com/jalejomg/kaugian/pull/7) mergeable with no required checks outstanding.
+- The GitHub merge commit on `main` is `33bd94e63fd7258261dbdf7b0e933ad3d876a3fc`. Git verified that its application tree matches approved preview commit `641eb1d0d6f0ddc2ba96cfb237b38010bee6b3bf`.
+- Automatic Cloudflare Builds run `538b5da8-7213-4f66-8a58-998af0a2a16f` for that exact `main` commit passed 45 CI tests and reported no migrations to apply. Deployment `419360f2-55a4-49c1-89f9-c8c183d31b4f` activated version `4b7d25d9-6e19-44d9-bda8-075b3f4f06c4` at 100% on 2026-12-23 at 04:06:08 UTC. The build output names the same active version.
+- Cloudflare readback verified the existing custom domain, binding values, runtime and static asset settings. The approved preview remained isolated and active on its own Worker. The production migration ledger still contains only `0001_initial.sql`.
+- The read-only [production](https://kaugian.com) smoke verified build marker `3250f426ece1881f` and the exact locally generated HTML, JavaScript, CSS, manifest, icons, seed and service worker. Header checks, dictionary metadata and entries, anonymous account, fixed-head synchronization, protected-route rejection and QA isolation passed.
+- Fresh Chromium and WebKit iPhone-emulated profiles observed the existing `/me` and `/changes?since=0` requests from the RPC frontend, searched online, registered the service worker and searched after offline reload. The existing CSP warning for the Cloudflare Web Analytics beacon was recorded. No application page errors, other online console errors, OAuth calls or production mutation requests were observed.
+- Gate 4 is pending explicit manual production approval.
