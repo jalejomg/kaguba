@@ -1,14 +1,14 @@
 # Kaugian v3 release status
 
-The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` and Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746`, Manual Approval 2 for source `99f5681a593b15137c54ea22b66a54ac9388caa7` and Worker version `115d9b46-27ed-45af-8870-85c7c13db551`, and Manual Approval 3 for source `972fa0c98a30217fe1bac8939a44461d4d1394ec` and Worker version `bfd2d9ec-d5d2-4aa7-aeb2-f41ed59b707e`. [Preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev).
+The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` and Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746`, Manual Approval 2 for source `99f5681a593b15137c54ea22b66a54ac9388caa7` and Worker version `115d9b46-27ed-45af-8870-85c7c13db551`, Manual Approval 3 for source `972fa0c98a30217fe1bac8939a44461d4d1394ec` and Worker version `bfd2d9ec-d5d2-4aa7-aeb2-f41ed59b707e`, and Manual Approval 4 for source `b2347ecc9e11d8a50634940a8c10c0a67c789c20` and Worker version `be79e116-d82d-4b8c-b4f9-720a6711b95b`. [Preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev).
 
 | Milestone | Required decision | State |
 |---|---|---|
 | 1. Data foundation | Manual Approval 1 on preview | Explicitly approved by the user |
 | 2. Platform | Manual Approval 2 on preview | Explicitly approved by the user |
 | 3. PWA and synchronization | Manual Approval 3 on preview | Explicitly approved by the user. Physical-device QA remains pending. |
-| 4. Vocabulary import | Manual Approval 4 on preview | Deployed and technically verified. Awaiting explicit approval. |
-| 5. Integrated candidate | Explicit approval to merge and deploy production | Awaiting Milestone 4 |
+| 4. Vocabulary import | Manual Approval 4 on preview | Explicitly approved by the user |
+| 5. Integrated candidate | Explicit approval to merge and deploy production | Preview candidate verified. Production release awaits explicit approval. |
 | 6. Production rollout | Final manual acceptance with the installed PWA and physical devices | Awaiting release approval |
 
 ## Verified baseline
@@ -138,3 +138,22 @@ The user's mobile navigation update is live on the Milestone 3 preview backend. 
 5. With a separate reader or editor account, check that the import control is unavailable. Confirm a suspended source cannot advance a pending job after the last committed checkpoint.
 
 Record the user's explicit decision against the deployed source and Worker version before starting Milestone 5.
+
+## Milestone 5 integrated candidate
+
+The integrated candidate retains the approved preview Worker version `be79e116-d82d-4b8c-b4f9-720a6711b95b` on deployment `310b30cb-f6a6-4198-bfbc-16808ef6f175`. This milestone adds release documentation and extends existing validation. The runtime and build inputs match the deployed preview source `b2347ecc9e11d8a50634940a8c10c0a67c789c20`. A production-config dry run produced the same Worker bundle byte for byte. Live preview again matched the compiled shell, manifests and seed, enforced import authorization, and synchronized and found an imported correction offline in Chromium and iPhone-emulated WebKit.
+
+- The strict build, 55 Node tests and 32 browser tests passed. The dependency audit included development dependencies and reported zero advisories. The available upgrades for Preact, Vite, TypeScript and the refresh plugin are major versions. The candidate retains the tested lockfile.
+- A disposable copy of the installed legacy preview profile upgraded from shell `3250f426ece1881f` to `039aa502803f16a3`. After the new service worker took control online, a cold offline Chromium restart in standalone emulation opened Kogui/Spanish with all 26,010 entries at revision zero and the original draft. Physical iOS and Android acceptance still requires user testing.
+- The full SQLite rehearsal applied migrations 0002–0004 before the backfill and still accepted the previous Worker's publications. It compared the legacy fields and history alongside concurrent publications, interrupted batches and retry. The disposable D1 rehearsal measured 130,060 write rows for the backfill after all indexes. The application retained open jobs across the 4,000-form UTC-day import limit and finished 25,982 distinct forms across seven simulated import days.
+- A prepared local search index over the full seed measured 5.2 ms median construction. The sampled queries measured about 0.15–3.63 ms median locally, with no network requests. The updated D1/KV comparison again read one D1 row for an up-to-date or empty dictionary and about 802 D1 rows for a bounded large page. The application keeps D1 authoritative and serves the shell and original seed directly. [Offline architecture and benchmark](OFFLINE.md).
+- Cloudflare confirmed the isolated D1 bindings, the production custom domain and Google secret binding, disabled production bypass URLs, and a Builds trigger restricted to `main` with `npm test` and `npm run deploy:production`. The latest main build reported success. Preview OAuth generated the registered preview callback, PKCE S256, state and nonce, and a secure HttpOnly flow cookie. Production checks were read-only. The production dictionary remained at revision seven with only migration 0001 applied, and its Time Travel bookmark was available.
+- Workers Paid was verified active with renewal on January 23, 2027. Cloudflare showed $0.00 in usage charges in the current cycle. Account analytics for December 23 observed 1,912 Worker requests, about 3,365 Worker CPU milliseconds, 1,574,832 D1 reads and 130,434 D1 writes across two databases. Those measurements are below the included monthly allowances. Milestone 5 used disposable local services and bounded preview checks. [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) · [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/).
+
+### Manual regression before the production decision
+
+1. Open preview and follow the Kogui/Spanish dictionary from the K logo and catalog. Use the language-pair selector, confirm downloaded copies appear first, and search in Kogui and Spanish.
+2. Sign in through Google. Use a preview test dictionary or the local QA accounts to check proposal edits, editor approvals, dictionary administration, and vocabulary import. The [import fixture](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev/kogui-qa-importacion) contains test words without translations. The original Kogui/Spanish vocabulary should match its baseline.
+3. On physical iOS and Android, open the installed preview PWA, verify its offline search and dictionary switcher, and confirm a saved draft survives a close and relaunch. For an existing older installation, open online and let the update take effect before doing the offline relaunch. The Chromium and WebKit automation is emulation evidence.
+
+Review the [production migration, budget and recovery runbook](PRODUCTION.md). Record the exact PR head and the user's explicit merge and production deployment approval before beginning Milestone 6.

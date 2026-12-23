@@ -59,23 +59,46 @@ async function main() {
       return (await db.batch(statements(sql).map(query => db.prepare(query)))).map(measure);
     }
     const files = readdirSync("backend/migrations").filter(file => file.endsWith(".sql")).sort();
-    for (const file of files.slice(0, 3)) await migration(file);
+    await migration(files[0]);
     await db.batch([
       db.prepare("INSERT INTO users(id,google_subject,display_name) VALUES ('admin','qa','Admin')"),
       db.prepare("INSERT INTO dictionary_users(dictionary_id,user_id) VALUES ('kogui-es','admin')"),
       db.prepare("UPDATE dictionaries SET admin_user_id='admin' WHERE id='kogui-es'"),
-      db.prepare("INSERT INTO languages(id,display_name) VALUES ('qa','Idioma de pruebas')"),
-      db.prepare(`INSERT INTO dictionaries(id,name,source_language,target_language,admin_user_id,slug,primary_language_id,target_language_id)
-        VALUES ('target','QA','kogui','qa','admin','kogui-qa','kogui','qa')`),
     ]);
     for (let i = 0; i < seed.length; i += 100) {
       await db.batch(seed.slice(i, i + 100).map(entry =>
         db.prepare("INSERT INTO entries(id,dictionary_id,word) VALUES (?,'kogui-es',?)").bind(entry.id, entry.word)));
     }
 
+    for (const file of files.slice(1)) {
+      reads = writes = 0;
+      await migration(file);
+      console.log(file, { reads, writes });
+    }
+    const backfill = db.prepare(readFileSync("backend/maintenance/backfill-words.sql", "utf8"));
     reads = writes = 0;
-    await migration(files[3]);
-    console.log("Migration metering on the full seed", { reads, writes });
+    let largestBatch = 0;
+    let batches = 0;
+    for (;;) {
+      const page = measure(await backfill.all());
+      assert.equal(page.results.length, 1);
+      largestBatch = Math.max(largestBatch, page.meta.rows_written);
+      batches++;
+      if (page.results[0].complete) break;
+      assert.ok(batches < 100, "Word backfill did not converge");
+    }
+    const retry = await backfill.all();
+    assert.deepEqual(retry.results, []);
+    assert.equal(retry.meta.rows_written, 0);
+    const links = await db.prepare("SELECT count(*) AS linked FROM entries WHERE word_id IS NOT NULL").first();
+    assert.equal(links.linked, seed.length);
+    console.log("Backfill after all schema migrations", { batches, reads, writes, largestBatch });
+
+    await db.batch([
+      db.prepare("INSERT INTO languages(id,display_name) VALUES ('qa','Idioma de pruebas')"),
+      db.prepare(`INSERT INTO dictionaries(id,name,source_language,target_language,admin_user_id,slug,primary_language_id,target_language_id)
+        VALUES ('target','QA','kogui','qa','admin','kogui-qa','kogui','qa')`),
+    ]);
     reads = writes = 0;
     let job = await startImport(measured, "target", "admin", { id: "benchmark", sourceId: "kogui-es", mode: "all" });
     const rows = [];

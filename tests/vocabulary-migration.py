@@ -9,6 +9,8 @@ from threading import Barrier
 
 INITIAL = Path("backend/migrations/0001_initial.sql").read_text()
 FOUNDATION = Path("backend/migrations/0002_shared_vocabulary.sql").read_text()
+PLATFORM = Path("backend/migrations/0003_platform.sql").read_text()
+IMPORTS = Path("backend/migrations/0004_vocabulary_imports.sql").read_text()
 BACKFILL = Path("backend/maintenance/backfill-words.sql").read_text()
 SEED = json.loads(Path("data/kogui-seed.json").read_text())
 
@@ -107,6 +109,13 @@ with tempfile.TemporaryDirectory() as directory:
     db.executescript(FOUNDATION)
     assert previous_fields(db) == before
     assert rows(db, "SELECT id,code FROM languages ORDER BY id") == [("es", "es"), ("kogui", None)]
+    # Builds applies the entire schema before the separate backfill or Worker
+    # switch. Original fields and previous-Worker publication must still work.
+    db.executescript(PLATFORM)
+    db.executescript(IMPORTS)
+    assert previous_fields(db) == before
+    assert rows(db, "SELECT count(*) FROM platform_admins") == [(0,)]
+    assert rows(db, "SELECT count(*) FROM vocabulary_imports") == [(0,)]
 
     with db:
         first = rows(db, BACKFILL)
