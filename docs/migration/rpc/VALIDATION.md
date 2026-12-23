@@ -52,3 +52,10 @@ Seven alternating Chromium 161 profiles per build used Pixel 5 emulation, 4× CP
 | Review | 6.02 / 7.68 | 6.22 / 7.83 |
 
 Local disposable startup was 3.13 s for the baseline and 1.35 s for the candidate. Single-run startup includes tooling and socket readiness. Frontend and service worker type checking took approximately 1.3 s with the new contract checks.
+
+## Preview deployment
+
+- The existing preview Worker received the verified Worker bundle and complete 12-file asset manifest through the Cloudflare connector. The RPC JavaScript, HTML and service worker were uploaded. Cloudflare reused nine assets. The new version retained the preview binding values, compatibility, routing and explicit static header rules.
+- At the verified [preview URL](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev), deployment `5fa7b4ae-437b-4bb2-b37d-b3910ec23b03` serves version `dd2b3a89-eee0-4188-a9fc-747cc599b69e` at 100%. Cloudflare metadata names source commit `641eb1d0d6f0ddc2ba96cfb237b38010bee6b3bf` on `feature/hono-rpc-integration`.
+- Live HTML and assets matched build marker `3250f426ece1881f` and the local bytes. CSP and service worker caching headers, manifest, icons, public API, fixed-head synchronization, protected-route rejection and QA isolation passed. Chromium and WebKit observed successful requests on the existing account and synchronization endpoints from the new frontend, registered the service worker and searched online and after offline reload. No application errors, OAuth calls or data mutations occurred during the smoke checks.
+- Production deployment `21abd1e0-ef38-49eb-833a-04f0daf072c2` and GitHub `main` were verified after the preview rollout. Real Google sign-in and physical phone PWA operation remain manual QA checks. Gate 3 is pending.
