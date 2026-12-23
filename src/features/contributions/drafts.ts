@@ -15,8 +15,8 @@ function isTranslation(value: unknown): value is Translation {
   return isObject(value) && typeof value.id === "string" && typeof value.text === "string";
 }
 
-export function draftKey(userId?: string | null): string {
-  return "kogui-draft:" + DICTIONARY_ID + ":" + (userId || "guest");
+export function draftKey(userId?: string | null,dictionaryId = DICTIONARY_ID): string {
+  return "kogui-draft:" + dictionaryId + ":" + (userId || "guest");
 }
 
 export function parseDraft(raw: string | null): Draft | null {
@@ -50,27 +50,27 @@ function readDraft(key: string): Draft | null {
   catch { return null; }
 }
 
-export function findDraft(userId?: string): { key: string; draft: Draft } | null {
-  const key = draftKey(userId);
+export function findDraft(userId?: string,dictionaryId = DICTIONARY_ID): { key: string; draft: Draft } | null {
+  const key = draftKey(userId,dictionaryId);
   const draft = readDraft(key);
   if (draft) return { key, draft };
   if (!userId) return null;
-  const guestKey = draftKey();
+  const guestKey = draftKey(null,dictionaryId);
   const guestDraft = readDraft(guestKey);
   return guestDraft ? { key: guestKey, draft: guestDraft } : null;
 }
 
-export function saveDraft(draft: Draft, userId?: string): boolean {
+export function saveDraft(draft: Draft,userId?: string,dictionaryId = DICTIONARY_ID): boolean {
   try {
-    localStorage.setItem(draftKey(userId), JSON.stringify(draft));
+    localStorage.setItem(draftKey(userId,dictionaryId), JSON.stringify(draft));
     return true;
   } catch {
     return false;
   }
 }
 
-export function clearDraftOnSuccess(userId?: string, restoredKey?: string): () => void {
-  const key = draftKey(userId);
+export function clearDraftOnSuccess(userId?: string,restoredKey?: string,dictionaryId = DICTIONARY_ID): () => void {
+  const key = draftKey(userId,dictionaryId);
   const keys = restoredKey && restoredKey !== key ? [key, restoredKey] : [key];
   try {
     const submittedDrafts = keys.map(key => ({ key, raw: localStorage.getItem(key) }));

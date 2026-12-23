@@ -9,6 +9,7 @@ const accounts = [
   ["qa-editor-a", "Editor A"],
   ["qa-editor-b", "Editor B"],
   ["qa-admin", "Administrador de prueba"],
+  ["qa-platform", "Administración de plataforma en QA"],
 ] as const;
 
 async function seedAccounts(env: QaEnv) {
@@ -23,6 +24,7 @@ async function seedAccounts(env: QaEnv) {
   for (const id of ["qa-editor-a", "qa-editor-b"]) {
     statements.push(env.DB.prepare("INSERT OR IGNORE INTO dictionary_editors(dictionary_id,user_id) SELECT 'kogui-es',? WHERE NOT EXISTS (SELECT 1 FROM qa_seed_state WHERE id='accounts')").bind(id));
   }
+  statements.push(env.DB.prepare("INSERT OR IGNORE INTO platform_admins(singleton,user_id) VALUES (1,'qa-platform')"));
   statements.push(env.DB.prepare("INSERT OR IGNORE INTO qa_seed_state(id) VALUES ('accounts')"));
   await env.DB.batch(statements);
 }
@@ -43,7 +45,7 @@ export default {
         '<div class="field-list">' + forms +
         '<form method="post" action="/qa/session"><input type="hidden" name="account" value="anonymous">' +
         '<button class="suggestion-button" type="submit">Visitante sin sesión</button></form>' +
-        '<a href="/">Volver al diccionario</a></div></main></body></html>',
+        '<a href="/kogui-es">Volver al diccionario</a></div></main></body></html>',
         { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     }
     if (url.pathname === "/qa/session" && request.method === "POST") {
@@ -51,7 +53,7 @@ export default {
       const account = (await request.formData()).get("account");
       if (account === "anonymous") {
         return new Response(null, { status: 303, headers: {
-          Location: "/", "Set-Cookie": "kogui_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0", "Cache-Control": "no-store",
+          Location: "/kogui-es", "Set-Cookie": "kogui_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0", "Cache-Control": "no-store",
         } });
       }
       if (typeof account !== "string" || !accounts.some(([id]) => id === account)) return new Response("Invalid account", { status: 400 });
@@ -61,7 +63,7 @@ export default {
       await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,?)")
         .bind(await hash(token), account, Math.floor(Date.now() / 1000) + 28800).run();
       return new Response(null, { status: 303, headers: {
-        Location: "/", "Set-Cookie": "kogui_session=" + token + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=28800",
+        Location: "/kogui-es", "Set-Cookie": "kogui_session=" + token + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=28800",
         "Cache-Control": "no-store",
       } });
     }

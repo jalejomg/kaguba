@@ -79,6 +79,8 @@ body {
   outline-offset: 2px;
 }
 .icon-button svg { width: 1.35rem; height: 1.35rem; flex: none; }
+.icon-button:disabled { cursor: default; opacity: .55; }
+.action-icon { width: 1.35rem; height: 1.35rem; flex: none; }
 
 .notification-count {
   position: absolute;
@@ -134,6 +136,9 @@ body {
   font-family: Georgia, serif;
   font-size: 1.2rem;
 }
+
+.catalog-logo { min-width: 2.75rem; min-height: 2.75rem; }
+.catalog-logo:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: .65rem; }
 
 .page-content {
   width: min(100% - 2rem, 48rem);
@@ -406,7 +411,7 @@ mark {
   flex-wrap: wrap;
   gap: .5rem;
 }
-.header-actions { justify-content: flex-end; gap: .75rem; }
+.header-actions { justify-content: flex-end; flex-wrap: nowrap; gap: .65rem; }
 .account-menu { position: relative; flex: 0 0 auto; }
 .account-menu summary {
   list-style: none;
@@ -438,9 +443,187 @@ dialog textarea { min-height: 5rem; resize: vertical; }
   padding: .7rem; border: 1px solid var(--border); border-radius: .5rem;
 }
 .panel-item { display: grid; gap: .4rem; }
+.vocabulary-options { list-style: none; padding: 0; margin: 0; max-height: 15rem; overflow: auto; }
+.vocabulary-options label { display: flex; align-items: center; gap: .65rem; padding: .3rem 0; }
+.vocabulary-options input { width: 1.1rem; min-height: 1.1rem; flex: 0 0 auto; }
+.vocabulary-options span { overflow-wrap: anywhere; }
 #change-error, #review-error { color: #b33d32; font-weight: 600; }
 .notice { padding: .55rem; border-radius: .4rem; background: var(--brand-soft); }
-@media (max-width: 35rem) {
-  .site-header { flex-wrap: wrap; }
-  .header-actions { margin-left: auto; }
+html { scroll-padding-top: 5rem; }
+.platform-page { width: min(72rem, 100% - 2rem); }
+.platform-page a:not(.suggestion-button), .platform-link { color: var(--brand); }
+.platform-link { font-weight: 650; text-decoration: none; }
+.platform-link:hover { text-decoration: underline; }
+.platform-page h1 { margin: 0 0 1rem; font-size: clamp(2rem, 4vw, 3.4rem); line-height: 1.08; letter-spacing: -.045em; }
+.platform-page h2 { margin: 0 0 .6rem; font-size: 1.3rem; line-height: 1.25; }
+.platform-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.2rem, 5vw, 4rem);
+  padding: clamp(1.5rem, 5vw, 4rem);
+  background: var(--brand-soft);
+  border: 1px solid var(--border);
+  border-radius: 1.4rem;
 }
+.platform-hero h1 { font-size: clamp(2.3rem, 6vw, 4.7rem); max-width: 14ch; }
+.platform-hero p { margin: 0 0 1.5rem; max-width: 48ch; }
+.legacy-feature {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: var(--surface);
+  border: solid var(--border);
+  border-width: 1px 1px 1px .28rem;
+  border-inline-start-color: var(--highlight);
+  border-radius: 1rem;
+}
+.legacy-feature a { font-weight: 700; }
+.platform-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.platform-actions .suggestion-button, .platform-page .suggestion-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.65rem;
+  text-decoration: none;
+}
+.platform-page .primary-action,
+.platform-tabs [aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--surface);
+  border-color: var(--brand);
+}
+.platform-section { margin-top: clamp(2rem, 5vw, 4rem); }
+.platform-card {
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border-radius: .9rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.platform-card p { margin: .35rem 0 .8rem; overflow-wrap: anywhere; }
+.platform-hint { color: var(--muted); font-size: .9rem; }
+.platform-columns, .platform-grid, .platform-stack { display: grid; gap: .9rem; }
+.platform-columns { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.platform-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); margin-block: 1rem; }
+.platform-stack { margin-block: 1rem; }
+.platform-field-group { min-width: 0; display: grid; gap: .6rem; margin: 0; padding: .8rem; border: 1px solid var(--border); border-radius: .6rem; }
+.platform-field-group legend { font-weight: 700; padding-inline: .3rem; }
+.platform-page input, .platform-page select, .platform-page textarea {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.65rem;
+  border-radius: .5rem;
+  padding: .55rem .65rem;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--page);
+  font: inherit;
+}
+.platform-page textarea { resize: vertical; }
+.platform-page :is(input, select, textarea, a):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.platform-search { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.platform-search label { display: grid; gap: .3rem; flex: 1 1 13rem; max-width: 29rem; }
+.platform-filter { display: grid; gap: .3rem; max-width: 18rem; margin-top: 1rem; }
+.platform-tabs { margin-block: 1rem; }
+.admin-details { margin-top: .65rem; }
+.admin-details summary { cursor: pointer; font-weight: 700; }
+.admin-form { margin-top: .85rem; }
+.platform-card pre { overflow: auto; }
+.install-steps { margin-top: .75rem; }
+.install-steps p { margin-bottom: 0; }
+
+@media (max-width: 650px) {
+  .platform-hero, .platform-columns { grid-template-columns: 1fr; }
+}
+
+.dictionary-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "logo dictionary actions";
+}
+.dictionary-header .catalog-logo { grid-area: logo; }
+.dictionary-header .header-actions { grid-area: actions; }
+.dictionary-switcher { grid-area: dictionary; position: relative; min-width: 0; }
+.dictionary-switcher summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: .25rem .45rem;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 750;
+  font-size: clamp(1rem, 2.5vw, 1.2rem);
+  line-height: 1.25;
+}
+.dictionary-switcher summary span { overflow-wrap: anywhere; }
+.dictionary-switcher summary::-webkit-details-marker { display: none; }
+.dictionary-switcher summary::marker { content: ""; }
+.dictionary-switcher summary:hover, .dictionary-switcher[open] summary { background: var(--brand-soft); }
+.dictionary-switcher summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.dictionary-switcher[open] summary svg { transform: rotate(180deg); }
+.dictionary-switcher-panel {
+  position: absolute;
+  top: calc(100% + .35rem);
+  left: 0;
+  z-index: 5;
+  width: min(25rem, calc(100vw - 6rem));
+  max-height: 55vh;
+  max-height: min(24rem, 55dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .4rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+}
+.dictionary-switcher-panel ul { display: grid; gap: .2rem; margin: 0; padding: 0; list-style: none; }
+.dictionary-switcher-panel li + li { border-top: 1px solid var(--border); }
+.dictionary-switcher-row { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem; align-items: center; }
+.dictionary-switcher-row > :is(a, span:first-child) {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .35rem .5rem;
+  border-radius: .45rem;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.dictionary-switcher-row a:is(:hover, :focus-visible, [aria-current="page"]) { background: var(--brand-soft); }
+.downloaded-icon { display: grid; min-height: 2.75rem; place-items: center; color: var(--brand); }
+.dictionary-switcher-panel p { margin: .35rem .5rem; color: var(--muted); font-size: .9rem; }
+.platform-page a.icon-button { color: var(--text); }
+@media (max-width: 35rem) {
+  .dictionary-header {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "logo . actions" "dictionary dictionary dictionary";
+    row-gap: .15rem;
+  }
+  .site-header .header-actions { gap: .45rem; }
+  .dictionary-switcher summary { padding-inline: 0 .45rem; }
+  .dictionary-switcher-panel { width: 100%; }
+}
+.platform-grid h3 { margin: 0 0 .5rem; font-size: 1.15rem; }
+.install-illustrations { display: grid; gap: .65rem; padding: 0; list-style: none; }
+.install-illustrations li { display: flex; gap: .65rem; align-items: center; }
+.install-steps h3 { margin: .9rem 0 .4rem; font-size: 1rem; }
+.install-symbol {
+  display: inline-grid;
+  flex: 0 0 2rem;
+  width: 2rem;
+  min-height: 2rem;
+  margin-inline-end: .25rem;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 720;
+  vertical-align: middle;
+}
+.install-app-icon { color: var(--surface); background: var(--brand); }

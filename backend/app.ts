@@ -4,6 +4,8 @@ import { authRoutes } from "./features/auth/routes.js";
 import { contributionRoutes } from "./features/contributions/routes.js";
 import { dictionaryRoutes } from "./features/dictionaries/routes.js";
 import { memberRoutes } from "./features/members/routes.js";
+import { platformRoutes } from "./features/platform/routes.js";
+import { vocabularyRoutes } from "./features/vocabulary/routes.js";
 import type { ApiEnv } from "./http/context.js";
 import { dictionaryNotFound, enforceOrigin, scopeDictionary } from "./http/middleware.js";
 import { handleError, routeNotFound } from "./http/responses.js";
@@ -23,12 +25,14 @@ export const app = new Hono<ApiEnv>({ getPath: apiPath })
   .use(enforceOrigin)
   .use("/api/dictionaries/*", scopeDictionary)
   .route("/api/auth", authRoutes)
+  .route("/api/platform", platformRoutes)
   .route(dictionaryPath, dictionaryRoutes)
   .route(dictionaryPath, memberRoutes)
   .route(dictionaryPath, contributionRoutes)
+  .route(dictionaryPath, vocabularyRoutes)
   .onError(handleError)
   .notFound(c => c.var.dictionary ? dictionaryNotFound(c) : routeNotFound());
 
 export type AppType = ApplyGlobalResponse<typeof app, {
-  [Status in HttpError["status"] | 500]: { json: { error: string } };
+  [Status in Exclude<HttpError["status"],429> | 500]: { json: { error: string } };
 }>;

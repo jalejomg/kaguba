@@ -7,6 +7,13 @@ declare const SHELL_PATHS: string[];
 const cachePrefix = "kogui-shell-";
 const cacheName = cachePrefix + SHELL_VERSION;
 const shell = new Set(SHELL_PATHS);
+const appRoutes = new Set(["/", "/index.html", "/list", "/admin", "/mis-solicitudes"]);
+const reserved = new Set(["api", "qa", "assets", "guides", "icons", "solicitudes"]);
+
+function appNavigation(path: string) {
+  return appRoutes.has(path) || path.length <= 81 && /^\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) &&
+    !reserved.has(path.slice(1));
+}
 
 self.addEventListener("install", event => {
   // Let existing tabs finish before this worker takes over their origin.
@@ -28,7 +35,19 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith(cachePrefix) && key !== cacheName).map(key => caches.delete(key)));
+    const old = keys.filter(key => key.startsWith(cachePrefix) && key !== cacheName);
+    // Previous installations sometimes kept the seed only in their shell cache.
+    // Carry that copy forward before retiring the old shell.
+    try {
+      for (const key of old) {
+        const seed = await (await caches.open(key)).match("/dictionary.json");
+        if (seed) {
+          await (await caches.open("kaugian-legacy-seed")).put("/dictionary.json", seed);
+          break;
+        }
+      }
+    } catch { /* Keep the old cache when a pending migration cannot save the seed. */ await self.clients.claim(); return; }
+    await Promise.all(old.map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -41,12 +60,14 @@ self.addEventListener("fetch", event => {
   if (["/api", "/qa"].some(path => url.pathname === path || url.pathname.startsWith(path + "/"))) return;
 
   if (request.mode === "navigate") {
-    if (url.pathname !== "/" && url.pathname !== "/index.html") return;
-    event.respondWith(fetch(request).catch(async error => {
-      const cached = await (await caches.open(cacheName)).match("/");
-      if (!cached) throw error;
-      return cached;
-    }));
+    if (!appNavigation(url.pathname)) return;
+    event.respondWith((async () => {
+      try {
+        const cached = await (await caches.open(cacheName)).match("/");
+        if (cached) return cached;
+      } catch { /* Network navigation is still available. */ }
+      return fetch(request);
+    })());
   } else if (shell.has(url.pathname) && url.pathname !== "/" && !url.search) {
     event.respondWith((async () => {
       try {

@@ -1,5 +1,5 @@
+import { useDictionaryContext } from "../dictionary/context";
 import { useRef, useState } from "preact/hooks";
-import { api, LOGIN_URL } from "../../infrastructure/api";
 import type { Account } from "../../infrastructure/api";
 import { clearDraftOnSuccess, saveDraft } from "./drafts";
 import type { Draft } from "./drafts";
@@ -18,6 +18,7 @@ interface Props {
 }
 
 export function ContributionDialog({ initial, restoredKey, account, onDismiss, onDraftChange, notify, onSubmitted }: Props) {
+  const {api,login,summary} = useDictionaryContext();
   const [context, setContext] = useState(initial.context);
   const [defaults] = useState(() => formDefaults(initial.context, initial.values));
   const [mode, setMode] = useState(defaults.mode ?? "direct");
@@ -34,7 +35,7 @@ export function ContributionDialog({ initial, restoredKey, account, onDismiss, o
     editor && mode === "direct" ? "Aplicar cambio" : "Enviar propuesta";
 
   function store(values: ChangeValues) {
-    if (!saveDraft({ context, values }, userId)) {
+    if (!saveDraft({ context, values }, userId,summary.id)) {
       setMessage("No se pudo guardar el borrador en este dispositivo.");
       return false;
     }
@@ -47,7 +48,7 @@ export function ContributionDialog({ initial, restoredKey, account, onDismiss, o
     if (!userId) {
       if (!navigator.onLine || !account?.loginConfigured) {
         setMessage("El inicio de sesión no está disponible. Puedes guardar un borrador.");
-      } else if (store(values)) location.assign(LOGIN_URL);
+      } else if (store(values)) location.assign(login);
       return;
     }
 
@@ -55,7 +56,7 @@ export function ContributionDialog({ initial, restoredKey, account, onDismiss, o
     setBusy(true);
     setMessage("");
     const direct = editor && values.mode === "direct";
-    const clearDraft = clearDraftOnSuccess(userId, restoredKey);
+    const clearDraft = clearDraftOnSuccess(userId,restoredKey,summary.id);
     try {
       const payload = changePayload(context, values);
       if (proposal) await api.updateProposal(proposal.id, proposal.version, payload);

@@ -19,9 +19,9 @@ async function fixture(t) {
   }
   statements.push(db.prepare("UPDATE dictionaries SET admin_user_id='admin' WHERE id='kogui-es'"));
   statements.push(db.prepare("INSERT INTO dictionary_editors(dictionary_id,user_id) VALUES ('kogui-es','ed1'),('kogui-es','ed2'),('kogui-es','ed3')"));
-  statements.push(db.prepare("INSERT INTO dictionaries(id,name,source_language,target_language) VALUES ('yukpa-es','Yukpa','yukpa','es')"));
-  statements.push(db.prepare("INSERT INTO dictionary_users(dictionary_id,user_id) VALUES ('yukpa-es','other')"));
-  statements.push(db.prepare("UPDATE dictionaries SET admin_user_id='other' WHERE id='yukpa-es'"));
+  statements.push(db.prepare("INSERT INTO languages(id,display_name) VALUES ('yukpa','Yukpa')"));
+  statements.push(db.prepare(`INSERT INTO dictionaries(id,name,source_language,target_language,slug,primary_language_id,target_language_id,admin_user_id)
+    VALUES ('yukpa-es','Yukpa','yukpa','es','yukpa-es','yukpa','es','other')`));
   await db.batch(statements);
   const env = { DB: db, APP_ORIGIN: origin, GOOGLE_CLIENT_ID: "", ASSETS: { fetch: () => new Response("asset") } };
   async function call(user, path, method = "GET", body, extra = {}) {

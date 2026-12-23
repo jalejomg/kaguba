@@ -1,3 +1,4 @@
+import { useDictionaryContext } from "../dictionary/context";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Entry, Operation, Translation } from "../../../backend/types";
 import { highlightMatch, normalizeSearch, prepareSearch, searchDictionary } from "./search";
@@ -34,6 +35,7 @@ function ResultRow({ entry, query, open }: { entry: Entry; query: string; open: 
 }
 
 export function DictionarySearch({ dictionary, open }: { dictionary: ReturnType<typeof useDictionary>; open: OpenContribution }) {
+  const {summary} = useDictionaryContext();
   const { snapshot, status, refresh } = dictionary;
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -70,6 +72,7 @@ export function DictionarySearch({ dictionary, open }: { dictionary: ReturnType<
   }
 
   let resultCount = "Escribe para empezar a buscar.";
+  if (entries?.length === 0 && !query) resultCount = "Este diccionario aún no tiene entradas. Puedes proponer la primera palabra.";
   if (query) {
     resultCount = result
       ? `${result.count} ${result.count === 1 ? "resultado" : "resultados"}${result.count > 100 ? " · se muestran los primeros 100" : ""}`
@@ -80,7 +83,7 @@ export function DictionarySearch({ dictionary, open }: { dictionary: ReturnType<
     <>
       <section class="search-section" aria-labelledby="page-title">
         <h1 id="page-title">Busca en el diccionario</h1>
-        <p class="intro">Busca palabras en kogui o español. La búsqueda ignora mayúsculas y tildes.</p>
+        <p class="intro">Busca palabras en {summary.primaryName} o {summary.targetName}. La búsqueda ignora mayúsculas y tildes.</p>
         <form id="search-form" class="search-form" role="search" autoComplete="off" onSubmit={event => event.preventDefault()}>
           <label class="visually-hidden" for="search-input">Buscar una palabra</label>
           <input ref={input} id="search-input" name="q" type="search" placeholder="Escribe una palabra…"

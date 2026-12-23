@@ -1,6 +1,6 @@
-# Kaugian — Diccionario Kogui/Español
+# Kaugian — Diccionarios colaborativos
 
-PWA de búsqueda sin conexión con contribuciones, revisión y administración de permisos. La interfaz usa Preact, TypeScript estricto, Vite y CSS nativo. La API usa Hono en un Worker de Cloudflare en TypeScript y una base de datos D1.
+PWA de diccionarios multilingües con búsqueda sin conexión, contribuciones y revisión. Kogui/Español conserva su vocabulario y su identidad. La interfaz usa Preact, TypeScript estricto, Vite y CSS nativo. La API usa Hono en un Worker de Cloudflare en TypeScript y una base de datos D1.
 
 ## Cómo funciona
 
@@ -13,7 +13,9 @@ PWA de búsqueda sin conexión con contribuciones, revisión y administración d
 
 Dos editores distintos deben aprobar la misma versión para aplicarla automáticamente. Una denegación es una revisión que puede modificarse mientras la propuesta siga abierta. El administrador puede cerrarla mediante una acción independiente. Editar una propuesta crea otra versión y reinicia sus aprobaciones. Si cambió la entrada original, se requiere actualizar la referencia antes de aplicar la propuesta. No se incluye la eliminación de entradas.
 
-D1 guarda entradas con múltiples traducciones, permisos por diccionario, propuestas, revisiones y cambios publicados. Hay un administrador por diccionario después de su inicialización. La interfaz actual contiene solo Kogui/Español. La creación de otros diccionarios queda para una etapa posterior.
+D1 guarda entradas con múltiples traducciones, permisos por diccionario, propuestas, revisiones y cambios publicados. Cada diccionario activo se puede consultar sin iniciar sesión. En el catálogo se pueden solicitar nuevos pares, con inicio de sesión para enviar la solicitud. Los diccionarios aprobados comienzan vacíos y tienen un administrador. Los administradores pueden importar palabras publicadas de otro diccionario con el mismo idioma principal. La importación conserva entradas y traducciones propias de cada diccionario.
+
+El catálogo está en `/list` y Kogui/Español sigue disponible en `/kogui-es`. El logotipo abre el catálogo y el par de idiomas abre el selector, con las descargas primero. Consulta el [estado de Kaugian v3](docs/migration/v3/STATUS.md) para verificar qué versión está desplegada en cada entorno.
 
 ## Requisitos
 
@@ -63,7 +65,7 @@ La búsqueda funciona sin credenciales de Google. Para probar las cuentas y los 
 
 ### Arquitectura de la API
 
-`backend/worker.ts` entrega los recursos estáticos y delega las rutas de `/api/` a Hono. `backend/app.ts` registra los módulos de autenticación, diccionarios, miembros y contribuciones. `backend/http/` concentra las comprobaciones de origen, sesión e identificadores, la lectura acotada de JSON y la conversión de errores a respuestas. Las rutas públicas de diccionario no consultan sesiones.
+`backend/worker.ts` entrega los recursos estáticos y delega las rutas de `/api/` a Hono. `backend/app.ts` registra los módulos de autenticación, plataforma, diccionarios, miembros, contribuciones e importación de vocabulario. `backend/http/` concentra las comprobaciones de origen, sesión e identificadores, la lectura acotada de JSON y la conversión de errores a respuestas. Las rutas públicas de diccionario no consultan sesiones.
 
 Los servicios de cada módulo consultan D1 mediante sentencias preparadas. Conserva los lotes atómicos al cambiar propuestas, revisiones y permisos. La publicación pasa por `applied_changes` para que los disparadores de D1 comprueben versiones, permisos y aprobaciones y registren la revisión publicada. `backend/auth.ts` conserva el flujo de Google y las sesiones. `backend/qa-worker.ts` crea sesiones únicamente en QA local.
 
@@ -101,6 +103,8 @@ El token de compilación necesita permisos de escritura para Workers y D1 en la 
 
 Cada actualización de `main` ejecuta las pruebas, aplica las migraciones pendientes de D1 y despliega el Worker. Una prueba o migración fallida detiene el despliegue. Las migraciones deben ser compatibles con la versión del Worker que sigue en servicio hasta que termine el despliegue. La importación inicial del diccionario se realiza una sola vez y queda fuera del proceso automático.
 
+Para el lanzamiento de v3, sigue el [procedimiento de producción y recuperación](docs/migration/v3/PRODUCTION.md) y los permisos registrados en el [estado de la migración](docs/migration/v3/STATUS.md).
+
 ### Google en producción
 
 En el cliente OAuth de Google Cloud Console, verifica que `https://kaugian.com/api/auth/callback` figure entre las URI de redirección autorizadas. Conserva las URI de desarrollo y pruebas que sigas usando.
@@ -128,11 +132,11 @@ npm run --silent admin:sql -- UUID_DEL_USUARIO > /tmp/kogui-admin.sql
 npx --yes wrangler@4 d1 execute kogui-dictionary --remote --file /tmp/kogui-admin.sql
 ```
 
-El script solo asigna el administrador si aún no existe y el usuario ya pertenece al diccionario. Comprueba el resultado del `SELECT`. Para desarrollo sustituye `--remote` por `--local`. La interfaz permite al administrador promover o degradar editores. La transferencia o recuperación de la cuenta administradora requiere una operación controlada del operador de la base de datos.
+El script solo asigna el administrador si aún no existe y el usuario ya pertenece al diccionario. Comprueba el resultado del `SELECT`. Para desarrollo sustituye `--remote` por `--local`. La interfaz permite al administrador conceder y revocar permisos de edición. El administrador de plataforma puede transferir un diccionario a una cuenta verificada. La asignación inicial del administrador de plataforma se realiza por separado y queda registrada en la auditoría.
 
 ## Funcionamiento sin conexión
 
-El service worker guarda la interfaz y la copia inicial. IndexedDB conserva las entradas y la última revisión sincronizada. Al recuperar la conexión, la aplicación descarga los cambios posteriores en páginas y guarda cada página de forma atómica. Los borradores se pueden guardar en el dispositivo. Enviar propuestas, publicar cambios, revisar y administrar permisos requiere conexión.
+El service worker guarda la interfaz. IndexedDB conserva por separado las entradas y la última revisión de cada diccionario descargado. Al recuperar la conexión, la aplicación descarga los cambios del diccionario activo en páginas y guarda cada página de forma atómica. Quitar una copia del catálogo conserva los borradores. Enviar propuestas, publicar cambios, revisar, importar vocabulario y administrar permisos requiere conexión. Consulta [Diccionarios sin conexión](docs/migration/v3/OFFLINE.md).
 
 La búsqueda usa la copia local con un índice normalizado en memoria y muestra hasta 100 resultados. El archivo `dictionary.json` se sirve aparte del código de la interfaz. Si se publica una versión nueva, el service worker espera el cierre de las pestañas que usan la versión anterior antes de sustituir su caché.
 

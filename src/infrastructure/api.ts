@@ -8,9 +8,11 @@ export const LOGIN_URL = `/api/auth/login?dictionary=${DICTIONARY_ID}`;
 
 const rpc = hc<AppType>("/");
 const dictionary = rpc.api.dictionaries[":dictionaryId"];
-const dictionaryParams = { dictionaryId: DICTIONARY_ID };
+
 const proposal = dictionary.proposals[":proposalId"];
 const member = dictionary.members[":memberId"];
+const vocabulary = dictionary.vocabulary;
+const importJob = vocabulary.imports[":jobId"];
 
 export type { Entry, Role, Translation, User };
 export type Account = InferResponseType<typeof dictionary.me.$get, 200>;
@@ -26,6 +28,10 @@ type MemberPage = InferResponseType<typeof dictionary.members.$get, 200>;
 type ProposalMutation = InferResponseType<typeof dictionary.proposals.$post, 201>;
 type Acknowledgement = InferResponseType<typeof dictionary.join.$post, 200>;
 type MemberRoleInput = InferRequestType<typeof member.$patch>["json"]["role"];
+export type VocabularySource = InferResponseType<typeof vocabulary.sources.$get, 200>["items"][number];
+export type VocabularyWord = InferResponseType<typeof vocabulary.words.$get, 200>["items"][number];
+export type VocabularyImport = InferResponseType<typeof importJob.$post, 200>;
+export type VocabularySelection = InferRequestType<typeof vocabulary.imports.$post>["json"];
 
 type ChangeRequest = InferRequestType<typeof dictionary.proposals.$post>["json"];
 type NewEntryRequest = Extract<ChangeRequest, { operation: "create_entry" }>;
@@ -44,11 +50,13 @@ type CloseInput = Omit<CloseRequest, "reason"> & { reason?: NonNullable<CloseReq
 
 export class ApiError extends Error {
   readonly status: number;
+  readonly conflict?: PairConflict;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, conflict?: PairConflict) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.conflict = conflict;
   }
 }
 
@@ -95,7 +103,7 @@ async function readJson(send: SendRequest, { signal, timeoutMs = 12_000 }: Reque
     }
     if (!response.ok) {
       const message = isRecord(data) && typeof data.error === "string" && data.error ? data.error : requestError;
-      throw new ApiError(response.status, message);
+      throw new ApiError(response.status,message,isRecord(data) && isPairConflict(data.conflict) ? data.conflict : undefined);
     }
     return data;
   } catch (error) {
@@ -203,75 +211,248 @@ function isStatus(value: unknown): value is { status: ProposalStatus } {
   return isRecord(value) && isProposalStatus(value.status);
 }
 
+type CursorPage<T> = { items: T[]; next: string | null };
+type VocabularyJobs = InferResponseType<typeof vocabulary.imports.$get, 200>;
+
+function isCursorPage<T>(value: unknown, item: (value: unknown) => value is T,
+  cursor: (value: unknown) => boolean): value is CursorPage<T> {
+  return isRecord(value) && Array.isArray(value.items) && value.items.length <= 30 && value.items.every(item)
+    && (value.next === null || cursor(value.next));
+}
+
+function isVocabularySource(value: unknown): value is VocabularySource {
+  return isRecord(value) && isId(value.id) && typeof value.name === "string";
+}
+
+function isVocabularyWord(value: unknown): value is VocabularyWord {
+  return isRecord(value) && isVersion(value.id) && isSpelling(value.word);
+}
+
+function isSpelling(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 400;
+}
+
+function isVocabularyImport(value: unknown): value is VocabularyImport {
+  return isRecord(value) && isId(value.id) && isId(value.sourceId) && typeof value.sourceName === "string"
+    && isCount(value.sourceRevision) && isCount(value.cursor) && isCount(value.imported) && isCount(value.skipped)
+    && typeof value.complete === "boolean";
+}
+
+function isVocabularyJobs(value: unknown): value is VocabularyJobs {
+  return isRecord(value) && Array.isArray(value.recent) && value.recent.length <= 10
+    && value.recent.every(item => isVocabularyImport(item) && item.complete)
+    && isCursorPage(value, isVocabularyImport, isId) && value.items.every(item => !item.complete);
+}
+
 async function validated<T>(send: SendRequest, validate: (value: unknown) => value is T, timing?: RequestTiming): Promise<T> {
   const value = await readJson(send, timing);
   if (!validate(value)) throw new Error(connectionError);
   return value;
 }
 
-function proposalParams(id: string) {
-  return { ...dictionaryParams, proposalId: encodeURIComponent(id) };
+export function createDictionaryApi(dictionaryId: string) {
+  const dictionaryParams = {dictionaryId:encodeURIComponent(dictionaryId)};
+  const proposalParams = (id:string) => ({...dictionaryParams,proposalId:encodeURIComponent(id)});
+  return {
+    getAccount(signal?: AbortSignal) {
+      return validated(options => dictionary.me.$get({ param: dictionaryParams }, options), isAccount, { signal });
+    },
+    join(signal?: AbortSignal) {
+      return validated(({ init }) => dictionary.join.$post({ param: dictionaryParams }, { init: { ...init, ...emptyJson } }),
+        isOk, { signal });
+    },
+    logout(signal?: AbortSignal) {
+      return validated(({ init }) => rpc.api.auth.logout.$post(undefined, { init: { ...init, ...emptyJson } }), isOk, { signal });
+    },
+    getEntry(id: string, signal?: AbortSignal) {
+      const param = { ...dictionaryParams, entryId: encodeURIComponent(id) };
+      return validated(options => dictionary.entries[":entryId"].$get({ param }, options), isEntry, { signal });
+    },
+    getChanges(since: number, until: number | undefined, signal?: AbortSignal) {
+      const query = { since: String(since), until: until === undefined ? undefined : String(until) };
+      return readJson(options => dictionary.changes.$get({ param: dictionaryParams, query }, options), { signal, timeoutMs: 10_000 });
+    },
+    listProposals(mode: ProposalMode, offset: number, signal?: AbortSignal) {
+      const query = { offset: String(offset), mine: mode === "mine" ? "1" : undefined };
+      return validated(options => dictionary.proposals.$get({ param: dictionaryParams, query }, options),
+        (value): value is ProposalPage => isPage(value, isProposal), { signal });
+    },
+    getProposal(id: string, signal?: AbortSignal) {
+      const param = proposalParams(id);
+      return validated(options => proposal.$get({ param }, options), isProposal, { signal });
+    },
+    createProposal(change: ChangeInput) {
+      return validated(options => dictionary.proposals.$post({ param: dictionaryParams, json: change }, options), isProposalMutation);
+    },
+    updateProposal(id: string, version: number, change: ChangeInput) {
+      const param = proposalParams(id);
+      const json = { ...change, version };
+      return validated(options => proposal.$patch({ param, json }, options), isProposalMutation);
+    },
+    publish(change: ChangeInput) {
+      return validated(options => dictionary.edits.$post({ param: dictionaryParams, json: change }, options), isOk);
+    },
+    review(id: string, input: ReviewInput) {
+      const param = proposalParams(id);
+      return validated(options => proposal.review.$post({ param, json: input }, options), isStatus);
+    },
+    close(id: string, input: CloseInput) {
+      const param = proposalParams(id);
+      return validated(options => proposal.close.$post({ param, json: input }, options), isStatus);
+    },
+    async getPendingCount(signal?: AbortSignal): Promise<number> {
+      const response = await readJson(options => dictionary.proposals.count.$get({ param: dictionaryParams }, options), { signal });
+      if (!isRecord(response) || !isCount(response.count)) throw new Error(connectionError);
+      return response.count;
+    },
+    listMembers(offset: number, signal?: AbortSignal) {
+      const query = { offset: String(offset) };
+      return validated(options => dictionary.members.$get({ param: dictionaryParams, query }, options),
+        (value): value is MemberPage => isPage(value, isMember), { signal });
+    },
+    setRole(id: string, role: MemberRoleInput) {
+      const param = { ...dictionaryParams, memberId: encodeURIComponent(id) };
+      return validated(options => member.$patch({ param, json: { role } }, options), isOk);
+    },
+    vocabularySources(after?: string, signal?: AbortSignal) {
+      return validated(options => vocabulary.sources.$get({ param: dictionaryParams, query: { after } }, options),
+        (value): value is CursorPage<VocabularySource> => isCursorPage(value, isVocabularySource, isId), { signal });
+    },
+    vocabularyWords(source: string, term: string, after?: string, signal?: AbortSignal) {
+      return validated(options => vocabulary.words.$get({ param: dictionaryParams, query: { source, q: term, after } }, options),
+        (value): value is CursorPage<VocabularyWord> => isCursorPage(value, isVocabularyWord, isSpelling), { signal });
+    },
+    vocabularyImports(after?: string, signal?: AbortSignal) {
+      return validated(options => vocabulary.imports.$get({ param: dictionaryParams, query: { after } }, options),
+        isVocabularyJobs, { signal });
+    },
+    startVocabularyImport(json: VocabularySelection, signal?: AbortSignal) {
+      return validated(options => vocabulary.imports.$post({ param: dictionaryParams, json }, options),
+        isVocabularyImport, { signal });
+    },
+    advanceVocabularyImport(id: string, cursor: number, signal?: AbortSignal) {
+      const param = { ...dictionaryParams, jobId: encodeURIComponent(id) };
+      return validated(options => importJob.$post({ param, json: { cursor } }, options), isVocabularyImport, { signal });
+    },
+  };
 }
 
-export const api = {
-  getAccount(signal?: AbortSignal) {
-    return validated(options => dictionary.me.$get({ param: dictionaryParams }, options), isAccount, { signal });
+export const api = createDictionaryApi(DICTIONARY_ID);
+
+const platform = rpc.api.platform;
+const admin = platform.admin;
+const managedDictionary = admin.dictionaries[":id"];
+const decision = admin.requests[":requestId"].decision;
+export type PlatformAccount = InferResponseType<typeof platform.me.$get,200>;
+export type CatalogDictionary = InferResponseType<typeof platform.catalog[":slug"]["$get"],200>;
+export type Language = InferResponseType<typeof platform.languages.$get,200>["items"][number];
+export type DictionaryRequest = InferResponseType<typeof platform.requests.$get,200>["items"][number];
+export type ManagedRequest = InferResponseType<typeof admin.requests.$get,200>["items"][number];
+export type ManagedDictionary = InferResponseType<typeof admin.dictionaries.$get,200>["items"][number];
+export type AuditEvent = InferResponseType<typeof admin.audit.$get,200>["items"][number];
+export type RequestInput = InferRequestType<typeof platform.requests.$post>["json"];
+export type LanguageChoice = RequestInput["primary"];
+export type DecisionInput = InferRequestType<typeof decision.$post>["json"];
+export type ResolutionInput = NonNullable<Extract<DecisionInput,{decision:"approve"}>["primary"]>;
+export type DictionaryCreateInput = InferRequestType<typeof admin.dictionaries.$post>["json"];
+export type LanguageInput = InferRequestType<typeof admin.languages.$post>["json"];
+export type PairConflict = {kind:"existing";slug:string} | {kind:"pending"|"suspended"};
+
+function isSlug(input:unknown):input is string {
+  return typeof input==="string" && input.length<=80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input);
+}
+function isPairConflict(value:unknown):value is PairConflict {
+  return isRecord(value) && (value.kind === "existing" ? isSlug(value.slug) : value.kind==="pending" || value.kind==="suspended");
+}
+export function isCatalog(value:unknown):value is CatalogDictionary {
+  return isRecord(value) && isId(value.id) && isSlug(value.slug) && typeof value.name==="string"
+    && isId(value.primaryId) && typeof value.primaryName==="string" && isId(value.targetId) && typeof value.targetName==="string";
+}
+function isPlatformAccount(value:unknown):value is PlatformAccount {
+  return isRecord(value) && (value.user===null || isUser(value.user)) && typeof value.superAdmin==="boolean"
+    && typeof value.loginConfigured==="boolean" && (value.user!==null || !value.superAdmin);
+}
+function isLanguage(value:unknown):value is Language {
+  return isRecord(value) && isId(value.id) && typeof value.name==="string"
+    && isNullableString(value.code) && isNullableString(value.description);
+}
+function isDictionaryRequest(value:unknown):value is DictionaryRequest {
+  return isRecord(value) && isId(value.id) && (value.primaryId===null || isId(value.primaryId))
+    && (value.targetId===null || isId(value.targetId)) && typeof value.primaryName==="string" && typeof value.targetName==="string"
+    && isNullableString(value.primaryDescription) && isNullableString(value.targetDescription) && typeof value.explanation==="string"
+    && (value.status==="pending" || value.status==="approved" || value.status==="rejected") && isNullableString(value.reason)
+    && (value.slug===null || isSlug(value.slug)) && isNullableString(value.decidedAt) && typeof value.createdAt==="string";
+}
+function isManagedRequest(value:unknown):value is ManagedRequest {
+  return isRecord(value) && isId(value.applicantId) && typeof value.applicantName==="string"
+    && isNullableString(value.applicantEmail) && isNullableString(value.whatsapp) && isDictionaryRequest(value);
+}
+function isManagedDictionary(value:unknown):value is ManagedDictionary {
+  return isRecord(value) && (value.status==="active" || value.status==="suspended")
+    && (value.adminId===null || isId(value.adminId)) && isNullableString(value.adminName) && isCatalog(value);
+}
+function isAuditEvent(value:unknown):value is AuditEvent {
+  if (!isRecord(value) || !isId(value.id) || !isId(value.actorId) || !isId(value.targetId)
+    || typeof value.action!=="string" || typeof value.details!=="string" || typeof value.createdAt!=="string") return false;
+  try { return isRecord(JSON.parse(value.details)); } catch { return false; }
+}
+function isIdentifier(value:unknown):value is {id:string} {
+  return isRecord(value) && isId(value.id);
+}
+const paged = <T>(validate: (value:unknown)=>value is T) => (value:unknown):value is Page<T> => isPage(value,validate);
+
+export function loginUrl(returnTo:string,dictionaryId?:string) {
+  const params = new URLSearchParams({returnTo});
+  if (dictionaryId) params.set("dictionary",dictionaryId);
+  return "/api/auth/login?"+params;
+}
+export const platformApi = {
+  session(signal?:AbortSignal) {
+    return validated(options=>platform.me.$get(undefined,options),isPlatformAccount,{signal});
   },
-  join(signal?: AbortSignal) {
-    return validated(({ init }) => dictionary.join.$post({ param: dictionaryParams }, { init: { ...init, ...emptyJson } }),
-      isOk, { signal });
+  catalog(offset:number,signal?:AbortSignal,q?:string) {
+    return validated(options=>platform.catalog.$get({query:{offset:String(offset),q}},options),paged(isCatalog),{signal});
   },
-  logout(signal?: AbortSignal) {
-    return validated(({ init }) => rpc.api.auth.logout.$post(undefined, { init: { ...init, ...emptyJson } }), isOk, { signal });
+  dictionary(slug:string,signal?:AbortSignal) {
+    return validated(options=>platform.catalog[":slug"].$get({param:{slug:encodeURIComponent(slug)}},options),isCatalog,{signal});
   },
-  getEntry(id: string, signal?: AbortSignal) {
-    const param = { ...dictionaryParams, entryId: encodeURIComponent(id) };
-    return validated(options => dictionary.entries[":entryId"].$get({ param }, options), isEntry, { signal });
+  languages(offset:number,signal?:AbortSignal) {
+    return validated(options=>platform.languages.$get({query:{offset:String(offset)}},options),paged(isLanguage),{signal});
   },
-  getChanges(since: number, until: number | undefined, signal?: AbortSignal) {
-    const query = { since: String(since), until: until === undefined ? undefined : String(until) };
-    return readJson(options => dictionary.changes.$get({ param: dictionaryParams, query }, options), { signal, timeoutMs: 10_000 });
+  submit(json:RequestInput) {
+    return validated(options=>platform.requests.$post({json},options),isIdentifier);
   },
-  listProposals(mode: ProposalMode, offset: number, signal?: AbortSignal) {
-    const query = { offset: String(offset), mine: mode === "mine" ? "1" : undefined };
-    return validated(options => dictionary.proposals.$get({ param: dictionaryParams, query }, options),
-      (value): value is ProposalPage => isPage(value, isProposal), { signal });
+  requests(offset:number,signal?:AbortSignal) {
+    return validated(options=>platform.requests.$get({query:{offset:String(offset)}},options),paged(isDictionaryRequest),{signal});
   },
-  getProposal(id: string, signal?: AbortSignal) {
-    const param = proposalParams(id);
-    return validated(options => proposal.$get({ param }, options), isProposal, { signal });
+  adminRequests(status:DictionaryRequest["status"],offset:number,signal?:AbortSignal) {
+    return validated(options=>admin.requests.$get({query:{offset:String(offset),status}},options),paged(isManagedRequest),{signal});
   },
-  createProposal(change: ChangeInput) {
-    return validated(options => dictionary.proposals.$post({ param: dictionaryParams, json: change }, options), isProposalMutation);
+  decide(id:string,json:DecisionInput) {
+    return validated(options=>decision.$post({param:{requestId:encodeURIComponent(id)},json},options),
+      (value):value is {status:"approved";slug:string}|{status:"rejected";slug:null} =>
+        isRecord(value) && (value.status==="approved" ? isSlug(value.slug) : value.status==="rejected" && value.slug===null));
   },
-  updateProposal(id: string, version: number, change: ChangeInput) {
-    const param = proposalParams(id);
-    const json = { ...change, version };
-    return validated(options => proposal.$patch({ param, json }, options), isProposalMutation);
+  adminDictionaries(offset:number,signal?:AbortSignal) {
+    return validated(options=>admin.dictionaries.$get({query:{offset:String(offset)}},options),paged(isManagedDictionary),{signal});
   },
-  publish(change: ChangeInput) {
-    return validated(options => dictionary.edits.$post({ param: dictionaryParams, json: change }, options), isOk);
+  createDictionary(json:DictionaryCreateInput) {
+    return validated(options=>admin.dictionaries.$post({json},options),
+      (value):value is {id:string;slug:string}=>isRecord(value) && isId(value.id) && isSlug(value.slug));
   },
-  review(id: string, input: ReviewInput) {
-    const param = proposalParams(id);
-    return validated(options => proposal.review.$post({ param, json: input }, options), isStatus);
+  transfer(id:string,email:string) {
+    return validated(options=>managedDictionary.transfer.$post({param:{id:encodeURIComponent(id)},json:{email}},options),isOk);
   },
-  close(id: string, input: CloseInput) {
-    const param = proposalParams(id);
-    return validated(options => proposal.close.$post({ param, json: input }, options), isStatus);
+  lifecycle(id:string,status:ManagedDictionary["status"]) {
+    return validated(options=>managedDictionary.status.$patch({param:{id:encodeURIComponent(id)},json:{status}},options),isOk);
   },
-  async getPendingCount(signal?: AbortSignal): Promise<number> {
-    const response = await readJson(options => dictionary.proposals.count.$get({ param: dictionaryParams }, options), { signal });
-    if (!isRecord(response) || !isCount(response.count)) throw new Error(connectionError);
-    return response.count;
+  addLanguage(json:LanguageInput) {
+    return validated(options=>admin.languages.$post({json},options),isIdentifier);
   },
-  listMembers(offset: number, signal?: AbortSignal) {
-    const query = { offset: String(offset) };
-    return validated(options => dictionary.members.$get({ param: dictionaryParams, query }, options),
-      (value): value is MemberPage => isPage(value, isMember), { signal });
+  updateLanguage({id,...json}:LanguageInput) {
+    return validated(options=>admin.languages[":id"].$patch({param:{id:encodeURIComponent(id)},json},options),isIdentifier);
   },
-  setRole(id: string, role: MemberRoleInput) {
-    const param = { ...dictionaryParams, memberId: encodeURIComponent(id) };
-    return validated(options => member.$patch({ param, json: { role } }, options), isOk);
+  audit(offset:number,signal?:AbortSignal) {
+    return validated(options=>admin.audit.$get({query:{offset:String(offset)}},options),paged(isAuditEvent),{signal});
   },
 };

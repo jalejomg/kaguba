@@ -1,5 +1,6 @@
+import { useDictionaryContext } from "../dictionary/context";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { api, type Account } from "../../infrastructure/api.ts";
+import { type Account } from "../../infrastructure/api.ts";
 
 const anonymous: Account = { user: null, role: "anonymous", joined: false, loginConfigured: false };
 const roleLabels = { anonymous: "", reader: "lector", editor: "editor", admin: "administrador" };
@@ -21,6 +22,7 @@ function canReview(account: Account) {
 }
 
 export function useAccount() {
+  const {api} = useDictionaryContext();
   const [state, setState] = useState<AccountState>({ kind: "loading" });
   const [online, setOnline] = useState(() => navigator.onLine);
   const [count, setCount] = useState(0);
@@ -48,7 +50,7 @@ export function useAccount() {
     } finally {
       if (countRequest.current === request) countRequest.current = undefined;
     }
-  }, []);
+  }, [api]);
 
   const refreshAccount = useCallback(async () => {
     if (!mounted.current) return;
@@ -85,7 +87,7 @@ export function useAccount() {
     } finally {
       if (accountRequest.current === request) accountRequest.current = undefined;
     }
-  }, [cancelCount, refreshCount]);
+  }, [api,cancelCount, refreshCount]);
 
   const logout = useCallback(async () => {
     if (!mounted.current || logoutRequest.current) return;
@@ -98,8 +100,11 @@ export function useAccount() {
     } finally {
       if (logoutRequest.current === request) logoutRequest.current = undefined;
     }
-    if (!request.signal.aborted) await refreshAccount();
-  }, [cancelCount, refreshAccount]);
+    if (!request.signal.aborted) {
+      try { localStorage.setItem("kaugian:logout",String(Date.now())); } catch { /* Session remains closed. */ }
+      await refreshAccount();
+    }
+  }, [api,cancelCount, refreshAccount]);
 
   useEffect(() => {
     mounted.current = true;
@@ -111,6 +116,8 @@ export function useAccount() {
       if (document.hidden) cancelCount();
       else void refreshAccount();
     };
+    const onStorage = (event:StorageEvent) => { if (event.key === "kaugian:logout") void refreshAccount(); };
+    addEventListener("storage",onStorage);
     addEventListener("online", handleConnectivity);
     addEventListener("offline", handleConnectivity);
     document.addEventListener("visibilitychange", handleVisibility);
@@ -121,6 +128,7 @@ export function useAccount() {
       accountRequest.current?.abort();
       logoutRequest.current?.abort();
       cancelCount();
+      removeEventListener("storage",onStorage);
       removeEventListener("online", handleConnectivity);
       removeEventListener("offline", handleConnectivity);
       document.removeEventListener("visibilitychange", handleVisibility);

@@ -49,7 +49,7 @@ test("reads a v1 snapshot without requesting a new seed", async ({ page }) => {
     return route.fulfill({ json: unchanged(39) });
   });
 
-  await page.goto("/");
+  await page.goto("/kogui-es");
   await expect(page.locator("#data-status")).toHaveText("Diccionario actualizado · revisión 39 · disponible sin conexión.");
   await page.locator("#search-input").fill(entry.word);
   await expect(page.locator("#results .result-word")).toHaveText(entry.word);
@@ -78,7 +78,7 @@ test("two tabs committing one page keep the newer atomic snapshot", async ({ con
     }
   });
 
-  await Promise.all([page.goto("/"), other.goto("/")]);
+  await Promise.all([page.goto("/kogui-es"), other.goto("/kogui-es")]);
   for (const tab of [page, other]) {
     await expect(tab.locator("#data-status")).toContainText("Diccionario actualizado · revisión 1");
     await tab.locator("#search-input").fill(word);
@@ -99,7 +99,7 @@ test("an interrupted transaction leaves the previous entries and revision intact
     };
   });
   await page.route(changesPath, route => route.fulfill({ json: update(0, "actualizacioninterrumpida") }));
-  await page.goto("/");
+  await page.goto("/kogui-es");
   await expect(page.locator("#data-status")).toHaveText("Copia local disponible · revisión 0 · sin sincronizar.");
   await page.locator("#search-input").fill(entry.word);
   await expect(page.locator("#results .result-word")).toHaveText(entry.word);
@@ -117,7 +117,7 @@ test("search can continue with an in-memory seed when IndexedDB is unavailable",
   await page.route("**/dictionary.json", route => route.fulfill({ json: { dictionaryId, revision: 0, entries: [entry] } }));
   await page.route(changesPath, route => route.fulfill({ json: unchanged(0) }));
 
-  await page.goto("/");
+  await page.goto("/kogui-es");
   await expect(page.locator("#data-status")).toHaveText("Diccionario actualizado · revisión 0 · almacenamiento local no disponible.");
   await page.locator("#search-input").fill(entry.word);
   await expect(page.locator("#results .result-word")).toHaveText(entry.word);

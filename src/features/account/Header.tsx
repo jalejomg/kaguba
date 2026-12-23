@@ -1,5 +1,7 @@
+import { useDictionaryContext } from "../dictionary/context";
 import { useRef, useState } from "preact/hooks";
-import { LOGIN_URL } from "../../infrastructure/api";
+import { ActionIcon, CatalogLogo } from "../../ui/ActionIcon";
+import { DictionarySwitcher } from "../dictionary/DictionarySwitcher";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import type { useAccount } from "./useAccount";
 
@@ -9,9 +11,11 @@ type HeaderProps = {
   openPanel: (mode: "mine" | "review" | "members") => void;
   restoreDraft: () => void;
   notify: (message: string) => void;
+  openImport?: () => void;
 };
 
-export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: HeaderProps) {
+export function Header({ session, hasDraft, openPanel, restoreDraft, notify, openImport }: HeaderProps) {
+  const {login} = useDictionaryContext();
   const { account, status, showLogin, count, logout } = session;
   const canReview = account.role === "editor" || account.role === "admin";
   const notificationLabel = count === 1 ? "1 propuesta pendiente" : `${count} propuestas pendientes`;
@@ -34,8 +38,9 @@ export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: H
   }
 
   return (
-    <header class="site-header">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">K</span><span>Diccionario Kogui/Español</span></a>
+    <header class="site-header dictionary-header">
+      <CatalogLogo/>
+      <DictionarySwitcher online={session.online}/>
       <div class="header-actions">
         <button id="notifications" class="icon-button notification-button" type="button" hidden={!canReview}
           aria-label={notificationLabel} title={notificationLabel} onClick={() => openPanel("review")}>
@@ -49,15 +54,12 @@ export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: H
         <ThemeToggle />
         <details id="account-menu" class="account-menu">
           <summary class="icon-button" aria-label="Menú de cuenta" title="Menú de cuenta">
-            <svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="8" r="3.5" />
-              <path d="M5 20v-1a7 7 0 0 1 14 0v1" />
-            </svg>
+            <ActionIcon name="account"/>
           </summary>
           <div class="menu-content">
             <p id="account-status">{status}</p>
-            <a id="login-link" class="suggestion-button" href={LOGIN_URL} hidden={!showLogin}
+            {account.user && <a class="suggestion-button" href="/mis-solicitudes">Mis solicitudes de diccionario</a>}
+            <a id="login-link" class="suggestion-button" href={login} hidden={!showLogin}
               onClick={event => {
                 if (!navigator.onLine) {
                   event.preventDefault();
@@ -68,6 +70,8 @@ export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: H
               onClick={() => openPanel("mine")}>Mis propuestas</button>
             <button id="manage-users" class="suggestion-button" type="button" hidden={account.role !== "admin"}
               onClick={() => openPanel("members")}>Administrar usuarios</button>
+            {openImport && <button class="suggestion-button" type="button" onClick={openImport}>
+              Importar vocabulario existente</button>}
             <button id="saved-draft" class="suggestion-button" type="button" hidden={!hasDraft}
               onClick={restoreDraft}>Restaurar borrador</button>
             <button id="logout" class="suggestion-button" type="button" hidden={!account.user} disabled={logoutPending}

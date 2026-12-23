@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Diccionario Kogui/Español",
-  "short_name": "Diccionario Kogui",
-  "description": "Diccionario Kogui-Español con búsqueda sin conexión.",
+  "name": "Kaugian · Diccionarios colaborativos",
+  "short_name": "Kaugian",
+  "description": "Diccionarios colaborativos con búsqueda sin conexión.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

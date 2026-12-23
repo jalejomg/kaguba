@@ -4,6 +4,16 @@ const assert = require("node:assert/strict");
 const { webcrypto } = require("node:crypto");
 const { TestD1 } = require("./d1-fixture.js");
 globalThis.crypto ||= webcrypto;
+let callbackKeys;
+async function googleCallbackKeys() {
+  if (!callbackKeys) {
+    const { generateKeyPair, exportJWK } = await import("jose");
+    const { publicKey, privateKey } = await generateKeyPair("RS256");
+    const jwk = { ...await exportJWK(publicKey), kid: "callback-test", alg: "RS256", use: "sig" };
+    callbackKeys = { privateKey, jwk };
+  }
+  return callbackKeys;
+}
 
 async function authFixture(t, origin = "https://dictionary.example.test") {
   const { default: worker } = await import("../backend/.build/worker.js");
@@ -72,16 +82,18 @@ test("login creates a one-use PKCE flow and rejects mismatched state", async t =
 test("OAuth callback rotates a compatible HTTPS session and consumes its flow once", async t => {
   const { db, env, send } = await authFixture(t);
   const { hash } = await import("../backend/.build/auth.js");
-  const { generateKeyPair, exportJWK, SignJWT } = await import("jose");
-  const { publicKey, privateKey } = await generateKeyPair("RS256");
-  const jwk = { ...await exportJWK(publicKey), kid: "callback-test", alg: "RS256", use: "sig" };
+  const { SignJWT } = await import("jose");
+  const { privateKey, jwk } = await googleCallbackKeys();
   const now = Math.floor(Date.now() / 1000);
   const oldToken = "A".repeat(43);
   const oldCookie = "__Host-kogui_session=" + oldToken;
   const expiredToken = "B".repeat(43);
   await db.batch([
     db.prepare("INSERT INTO users(id,google_subject,display_name) VALUES ('reader','subject','Original')"),
-    db.prepare("INSERT INTO dictionaries(id,name,source_language,target_language) VALUES ('other','Otro','kogui','es')"),
+    db.prepare("INSERT INTO users(id,google_subject,display_name) VALUES ('admin','other-subject','Admin')"),
+    db.prepare("INSERT INTO languages(id,code,display_name) VALUES ('en','en','Inglés')"),
+    db.prepare(`INSERT INTO dictionaries(id,name,source_language,target_language,slug,primary_language_id,target_language_id,admin_user_id)
+      VALUES ('other','Otro','kogui','en','kogui-en','kogui','en','admin')`),
     db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,'reader',?)").bind(await hash(oldToken), now + 600),
     db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,'reader',?)").bind(await hash(expiredToken), now - 1),
   ]);
@@ -191,4 +203,31 @@ test("login validates the request URL origin and uses a persistent per-IP rate b
   assert.equal((await db.prepare("SELECT count FROM rate_limits WHERE key=?").bind(key).first()).count, 30);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM oauth_flows").first()).n, 1);
   assert.equal((await send(path, { headers: { "CF-Connecting-IP": "192.0.2.2" } })).status, 303);
+});
+
+test("platform OAuth returns to an allowed route without joining the legacy dictionary", async t => {
+  const {db,env,send}=await authFixture(t);
+  for(const destination of ["//other.example.test","https://other.example.test","/admin?next=//other.example.test","/\\evil.test","/api/auth/callback"]) {
+    assert.equal((await send("/api/auth/login?returnTo="+encodeURIComponent(destination))).status,400);
+  }
+  assert.equal((await send("/api/auth/login?dictionary=kogui-es&returnTo=/admin")).status,400);
+  const login=await send("/api/auth/login?returnTo="+encodeURIComponent("/#solicitar"));
+  assert.equal(login.status,303);
+  const target=new URL(login.headers.get("Location"));
+  const state=target.searchParams.get("state");
+  const nonce=target.searchParams.get("nonce");
+  const {SignJWT}=await import("jose");
+  const {privateKey,jwk}=await googleCallbackKeys();
+  const token=await new SignJWT({nonce,name:"Persona",email:"person@example.test",email_verified:true})
+    .setProtectedHeader({alg:"RS256",kid:jwk.kid}).setIssuer("https://accounts.google.com")
+    .setAudience("client").setSubject("platform-google-user").setIssuedAt().setExpirationTime("5m").sign(privateKey);
+  t.mock.method(globalThis,"fetch",async url=>String(url).includes("/token")
+    ? Response.json({id_token:token}) : Response.json({keys:[jwk]}));
+  const result=await send("/api/auth/callback?state="+state+"&code=platform-code",
+    {headers:{Cookie:login.headers.getSetCookie()[0].split(";")[0]}});
+  assert.equal(result.headers.get("Location"),env.APP_ORIGIN+"/#solicitar");
+  const Cookie=result.headers.getSetCookie()[1].split(";")[0];
+  assert.equal((await (await send("/api/platform/me",{headers:{Cookie}})).json()).user.email,"person@example.test");
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM dictionary_users").first()).n,0);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM platform_oauth_flows").first()).n,0);
 });

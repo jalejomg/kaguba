@@ -15,7 +15,10 @@ class TestD1 {
   constructor() {
     this.dir = fs.mkdtempSync(path.join(os.tmpdir(), "kogui-test-"));
     this.file = path.join(this.dir, "test.sqlite");
-    this.call({ init: path.resolve("backend/migrations/0001_initial.sql") });
+    const directory = path.resolve("backend/migrations");
+    for (const migration of fs.readdirSync(directory).filter(name => name.endsWith(".sql")).sort()) {
+      this.call({ init: path.join(directory, migration) });
+    }
   }
   call(data) {
     const result = spawnSync("python3", [path.resolve("tests/sqlite-d1.py"), this.file], {

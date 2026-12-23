@@ -111,8 +111,8 @@ export async function updateProposal(db: D1Database, id: string, item: string, u
 export async function closeProposal(db: D1Database, id: string, item: string, userId: string, version: number, reason: string) {
   const row = await q(db, "UPDATE proposals SET status='closed',closed_by=?,closure_reason=?," +
     "resolved_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE dictionary_id=? AND id=? AND version=? AND status='open' " +
-    "AND EXISTS(SELECT 1 FROM dictionaries WHERE id=? AND admin_user_id=?) RETURNING id",
-    userId, reason || null, id, item, version, id, userId).first();
+    "AND EXISTS(SELECT 1 FROM dictionaries WHERE id=? AND status='active' AND (admin_user_id=? OR EXISTS (SELECT 1 FROM platform_admins WHERE user_id=?))) RETURNING id",
+    userId, reason || null, id, item, version, id, userId,userId).first();
   if (!row) throw new HttpError(409, "La propuesta ya no está disponible.");
   return { status: "closed" as const };
 }
@@ -128,10 +128,10 @@ export async function reviewProposal(db: D1Database, dictionaryId: string, propo
       "SELECT ?,p.dictionary_id,?,p.id,p.version,v.operation,CASE WHEN v.operation='create_entry' THEN ? ELSE v.entry_id END,v.base_version,v.payload_json " +
       "FROM proposals p JOIN proposal_versions v ON v.dictionary_id=p.dictionary_id AND v.proposal_id=p.id AND v.version=p.version " +
       "JOIN dictionaries d ON d.id=p.dictionary_id WHERE p.dictionary_id=? AND p.id=? AND p.version=? AND p.status='open' AND ?='approve' " +
-      "AND (d.admin_user_id=? OR (SELECT count(*) FROM reviews r JOIN dictionary_editors e " +
+      "AND (d.admin_user_id=? OR EXISTS (SELECT 1 FROM platform_admins WHERE user_id=?) OR (SELECT count(*) FROM reviews r JOIN dictionary_editors e " +
       "ON e.dictionary_id=r.dictionary_id AND e.user_id=r.reviewer_id WHERE r.dictionary_id=p.dictionary_id " +
       "AND r.proposal_id=p.id AND r.proposal_version=p.version AND r.decision='approve' AND r.reviewer_id<>p.author_id)>=2)",
-      crypto.randomUUID(), reviewerId, crypto.randomUUID(), dictionaryId, proposalId, version, decision, reviewerId),
+      crypto.randomUUID(), reviewerId, crypto.randomUUID(), dictionaryId, proposalId, version, decision, reviewerId,reviewerId),
   ]);
   return q(db, "SELECT status FROM proposals WHERE dictionary_id=? AND id=?", dictionaryId, proposalId).first<{ status: ProposalStatus }>();
 }

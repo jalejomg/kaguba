@@ -42,6 +42,12 @@ export async function staticSite(initialRoot = "public") {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     requests.push(url.pathname);
+    if (url.pathname === "/api/platform/catalog/kogui-es") {
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({id:"kogui-es",slug:"kogui-es",name:"Diccionario Kogui/Español",
+        primaryId:"kogui",primaryName:"Kogui",targetId:"es",targetName:"Español"}));
+      return;
+    }
     if (url.pathname === "/api/dictionaries/kogui-es/me") {
       response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       response.end(JSON.stringify({ user: null, role: "anonymous", joined: false, loginConfigured: true }));
@@ -63,7 +69,7 @@ export async function staticSite(initialRoot = "public") {
       return;
     }
     try {
-      const file = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
+      const file = ["/","/kogui-es"].includes(url.pathname) ? "index.html" : decodeURIComponent(url.pathname.slice(1));
       if (request.method !== "GET" || url.pathname === failAsset || file.split("/").some(segment => segment === ".." || segment.startsWith("."))) {
         throw Error("Asset unavailable");
       }

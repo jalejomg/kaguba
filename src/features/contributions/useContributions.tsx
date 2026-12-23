@@ -1,3 +1,4 @@
+import { useDictionaryContext } from "../dictionary/context";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Entry, Operation, Translation } from "../../../backend/types";
 import type { Account } from "../../infrastructure/api";
@@ -29,23 +30,24 @@ function panelAllowed(mode: PanelMode, account: Account | null): boolean {
 }
 
 export function useContributions({ account, refreshDictionary, refreshAccount, notify }: Options) {
+  const {summary} = useDictionaryContext();
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
   const changeId = useRef(0);
   const userId = account?.user?.id;
-  const hasDraft = useMemo(() => !!findDraft(userId), [draftVersion, userId]);
+  const hasDraft = useMemo(() => !!findDraft(userId,summary.id), [draftVersion,userId,summary.id]);
   const privateDialogAllowed = !dialog || dialog.kind === "change" ||
     (dialog.userId === userId && panelAllowed(dialog.location.mode, account));
 
   useEffect(() => {
     function storageChanged(event: StorageEvent) {
-      if (event.key === null || event.key === draftKey(userId) || event.key === draftKey()) {
+      if (event.key === null || event.key === draftKey(userId,summary.id) || event.key === draftKey(null,summary.id)) {
         setDraftVersion(version => version + 1);
       }
     }
     window.addEventListener("storage", storageChanged);
     return () => window.removeEventListener("storage", storageChanged);
-  }, [userId]);
+  }, [userId,summary.id]);
 
   useEffect(() => {
     if (!privateDialogAllowed) setDialog(current => current === dialog ? null : current);
@@ -67,7 +69,7 @@ export function useContributions({ account, refreshDictionary, refreshAccount, n
   }
 
   function restoreDraft() {
-    const restored = findDraft(userId);
+    const restored = findDraft(userId,summary.id);
     if (!restored) {
       setDraftVersion(version => version + 1);
       return;
