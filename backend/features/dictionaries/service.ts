@@ -12,9 +12,9 @@ export async function dictionary(db: D1Database, id: string) {
 export async function readEntry(db: D1Database, dictionaryId: string, id: string): Promise<Entry> {
   if (!validId(id)) throw new HttpError(400, "Entrada no válida.");
   const row = await q(db,
-    "SELECT e.id,e.word,e.version,(SELECT json_group_array(json_object('id',t.id,'text',t.text)) " +
+    "SELECT e.id,coalesce(w.form,e.word) AS word,e.version,(SELECT json_group_array(json_object('id',t.id,'text',t.text)) " +
     "FROM (SELECT id,text FROM translations WHERE dictionary_id=e.dictionary_id AND entry_id=e.id ORDER BY id) t) AS translations " +
-    "FROM entries e WHERE e.dictionary_id=? AND e.id=?", dictionaryId, id)
+    "FROM entries e LEFT JOIN words w ON w.id=e.word_id WHERE e.dictionary_id=? AND e.id=?", dictionaryId, id)
     .first<{ id: string; word: string; version: number; translations: string }>();
   if (!row) throw new HttpError(404, "Entrada no encontrada.");
   return { ...row, translations: JSON.parse(row.translations) as Entry["translations"] };

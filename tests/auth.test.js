@@ -81,7 +81,10 @@ test("OAuth callback rotates a compatible HTTPS session and consumes its flow on
   const expiredToken = "B".repeat(43);
   await db.batch([
     db.prepare("INSERT INTO users(id,google_subject,display_name) VALUES ('reader','subject','Original')"),
-    db.prepare("INSERT INTO dictionaries(id,name,source_language,target_language) VALUES ('other','Otro','kogui','es')"),
+    db.prepare("INSERT INTO users(id,google_subject,display_name) VALUES ('admin','other-subject','Admin')"),
+    db.prepare("INSERT INTO languages(id,code,display_name) VALUES ('en','en','Inglés')"),
+    db.prepare(`INSERT INTO dictionaries(id,name,source_language,target_language,slug,primary_language_id,target_language_id,admin_user_id)
+      VALUES ('other','Otro','kogui','en','kogui-en','kogui','en','admin')`),
     db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,'reader',?)").bind(await hash(oldToken), now + 600),
     db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,'reader',?)").bind(await hash(expiredToken), now - 1),
   ]);

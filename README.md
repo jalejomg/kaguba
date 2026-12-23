@@ -13,7 +13,7 @@ PWA de búsqueda sin conexión con contribuciones, revisión y administración d
 
 Dos editores distintos deben aprobar la misma versión para aplicarla automáticamente. Una denegación es una revisión que puede modificarse mientras la propuesta siga abierta. El administrador puede cerrarla mediante una acción independiente. Editar una propuesta crea otra versión y reinicia sus aprobaciones. Si cambió la entrada original, se requiere actualizar la referencia antes de aplicar la propuesta. No se incluye la eliminación de entradas.
 
-D1 guarda entradas con múltiples traducciones, permisos por diccionario, propuestas, revisiones y cambios publicados. Hay un administrador por diccionario después de su inicialización. La interfaz actual contiene solo Kogui/Español. La creación de otros diccionarios queda para una etapa posterior.
+D1 guarda entradas con múltiples traducciones, permisos por diccionario, propuestas, revisiones y cambios publicados. Hay un administrador por diccionario después de su inicialización. La interfaz actual contiene solo Kogui/Español. Consulta el [estado de Kaugian v3](docs/migration/v3/STATUS.md) para ver el avance hacia el catálogo multilingüe y la migración de vocabulario.
 
 ## Requisitos
 

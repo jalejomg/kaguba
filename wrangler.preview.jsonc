@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kogui-dictionary-preview",
+  "main": "backend/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kogui-dictionary-preview",
+      "database_id": "3f942d27-f8b0-43f4-922d-a3f671979b99",
+      "migrations_dir": "backend/migrations"
+    }
+  ],
+  "vars": {
+    "APP_ORIGIN": "https://kogui-dictionary-preview.kogui-jalejomg.workers.dev",
+    "GOOGLE_CLIENT_ID": "1065365227041-3ectr4pffh14fj3qd5j8hc3bc4p60829.apps.googleusercontent.com"
+  }
+}
