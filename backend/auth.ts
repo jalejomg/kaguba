@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import type { TypedResponse } from "hono";
 import type { Env, User } from "./types.js";
 
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -36,10 +37,12 @@ function cookie(env: Env, kind: "session" | "flow", value: string, seconds: numb
   return cookieName(env, kind) + "=" + value + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
     seconds + (originOf(env).startsWith("https:") ? "; Secure" : "");
 }
-export function redirect(location: string, cookies: string[] = []): Response {
+type RedirectResponse = Response & TypedResponse<undefined, 303, "redirect">;
+
+export function redirect(location: string, cookies: string[] = []): RedirectResponse {
   const headers = new Headers({ Location: location, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
   for (const c of cookies) headers.append("Set-Cookie", c);
-  return new Response(null, { status: 303, headers });
+  return new Response(null, { status: 303, headers }) as RedirectResponse;
 }
 export async function getUser(request: Request, env: Env): Promise<User | null> {
   const token = cookieValue(request, cookieName(env, "session"));
@@ -70,11 +73,15 @@ export async function verifyGoogleToken(
   const name = typeof payload.name === "string" ? payload.name.slice(0, 100) : "Usuario";
   return { subject: payload.sub, name, email };
 }
-export async function startLogin(request: Request, env: Env, dictionaryId: string): Promise<Response> {
+function loginError<Status extends 429 | 503>(message: string, status: Status) {
+  return new Response(message, { status }) as Response & TypedResponse<string, Status, "text">;
+}
+
+export async function startLogin(request: Request, env: Env, dictionaryId: string) {
   const origin = originOf(env);
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return new Response("Google sign-in is not configured.", { status: 503 });
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return loginError("Google sign-in is not configured.", 503);
   const ip = request.headers.get("CF-Connecting-IP") || "local";
-  if (!await rateLimit(env, "login:" + await hash(ip), 30, 600)) return new Response("Too many sign-in attempts.", { status: 429 });
+  if (!await rateLimit(env, "login:" + await hash(ip), 30, 600)) return loginError("Too many sign-in attempts.", 429);
   const state = randomToken(), verifier = randomToken(), nonce = randomToken();
   const now = Math.floor(Date.now() / 1000);
   await env.DB.batch([
@@ -92,11 +99,10 @@ export async function startLogin(request: Request, env: Env, dictionaryId: strin
   }).toString();
   return redirect(url.toString(), [cookie(env, "flow", state, FLOW_SECONDS)]);
 }
-export async function finishLogin(request: Request, env: Env): Promise<Response> {
+export async function finishLogin(request: Request, env: Env, query = new URL(request.url).searchParams): Promise<RedirectResponse> {
   const origin = originOf(env);
-  const url = new URL(request.url);
-  const state = url.searchParams.get("state");
-  const code = url.searchParams.get("code");
+  const state = query.get("state");
+  const code = query.get("code");
   const clear = cookie(env, "flow", "", 0);
   const fail = () => redirect(origin + "/?auth_error=1", [clear]);
   if (!state || state !== cookieValue(request, cookieName(env, "flow")) || !code ||
@@ -139,8 +145,10 @@ export async function finishLogin(request: Request, env: Env): Promise<Response>
     return fail();
   }
 }
-export async function logout(request: Request, env: Env): Promise<Response> {
+export async function logout(request: Request, env: Env) {
   const token = cookieValue(request, cookieName(env, "session"));
   if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(token)).run();
-  return Response.json({ ok: true }, { headers: { "Set-Cookie": cookie(env, "session", "", 0), "Cache-Control": "no-store" } });
+  return Response.json({ ok: true }, {
+    headers: { "Set-Cookie": cookie(env, "session", "", 0), "Cache-Control": "no-store" },
+  }) as Response & TypedResponse<{ ok: true }, 200, "json">;
 }

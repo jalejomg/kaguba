@@ -9,7 +9,7 @@ test("same-origin API requests preserve methods, payloads, pagination and browse
   const request = t.mock.method(globalThis, "fetch", async (url, options) => {
     if (url.endsWith("/me")) return Response.json(account);
     if (url.includes("?offset=")) return Response.json({ items: [], nextOffset: 100 });
-    assert.equal(options.headers["Content-Type"], "application/json");
+    assert.equal(new Headers(options.headers).get("Content-Type"), "application/json");
     assert.deepEqual(JSON.parse(options.body), {
       operation: "update_translation", entryId: "entry", translationId: "old", text: "abuela", baseVersion: 2, version: 5,
     });

@@ -1,9 +1,9 @@
 import { q } from "../../db.js";
 import { HttpError } from "../../shared/errors.js";
-import { integer, queryInt } from "../../shared/validation.js";
-import type { D1Database, Entry, Operation, User } from "../../types.js";
+import { queryInt } from "../../shared/validation.js";
+import type { D1Database, Entry, Operation, Translation, User } from "../../types.js";
 import { roleFor } from "../members/access.js";
-import { prepareChange, type PreparedChange } from "./changes.js";
+import type { PreparedChange } from "./changes.js";
 
 type ProposalStatus = "open" | "applied" | "closed";
 type ProposalReview = {
@@ -17,6 +17,20 @@ type ProposalRow = {
   base_version: number | null; payload_json: string; base_json: string | null; reviews_json: string;
   approvals: number;
 };
+type ProposalSummary = Omit<ProposalRow, "operation" | "entry_id" | "base_version" | "payload_json" | "base_json" | "reviews_json"> & {
+  reviews: ProposalReview[];
+};
+type ProposalReference = { entry_id: string; base_version: number; base: Entry };
+type StoredTranslation = Translation & { normalized?: string };
+type Proposal = ProposalSummary & (
+  | { operation: "create_entry"; entry_id: null; base_version: null; base: null;
+      payload: { word: string; translations: StoredTranslation[] } }
+  | (ProposalReference & { operation: "update_word"; payload: { word: string } })
+  | (ProposalReference & { operation: "add_translation"; payload: { translation: StoredTranslation } })
+  | (ProposalReference & { operation: "update_translation"; payload: { translationId: string; text: string; normalized?: string } })
+);
+type ProposalPage = { items: Proposal[]; nextOffset: number | null };
+
 const proposalSelect =
   "SELECT p.id,p.author_id,u.display_name AS author_name,p.version,p.status,p.created_at,p.resolved_at,p.closure_reason," +
   "v.operation,v.entry_id,v.base_version,v.payload_json,v.base_json," +
@@ -28,15 +42,19 @@ const proposalSelect =
   "AND r.decision='approve' AND r.reviewer_id<>p.author_id) AS approvals " +
   "FROM proposals p JOIN users u ON u.id=p.author_id JOIN proposal_versions v " +
   "ON v.dictionary_id=p.dictionary_id AND v.proposal_id=p.id AND v.version=p.version ";
-function formatProposal(row: ProposalRow) {
+function formatProposal(row: ProposalRow): Proposal {
   const { payload_json, base_json, reviews_json, ...rest } = row;
+  // Proposal writes persist a payload and reference for the same operation.
+  // Keep the serialized fields intact, including translation normalization.
   return {
     ...rest,
     payload: JSON.parse(payload_json) as Record<string, unknown>,
     base: base_json ? JSON.parse(base_json) as Entry : null,
     reviews: JSON.parse(reviews_json) as ProposalReview[],
-  };
+  } as Proposal;
 }
+export function proposals(db: D1Database, id: string, user: User, query: URLSearchParams): Promise<ProposalPage>;
+export function proposals(db: D1Database, id: string, user: User, query: URLSearchParams, proposalId: string): Promise<Proposal>;
 export async function proposals(db: D1Database, id: string, user: User, query: URLSearchParams, proposalId?: string) {
   const role = await roleFor(db, id, user);
   const mine = query.get("mine") === "1";
@@ -69,8 +87,7 @@ function proposalVersionStatement(db: D1Database, dictionaryId: string, proposal
     dictionaryId, proposalId, version, c.operation, c.entryId, c.baseVersion, c.payloadJson, c.baseJson);
 }
 
-export async function createProposal(db: D1Database, id: string, userId: string, body: Record<string, unknown>) {
-  const change = await prepareChange(db, id, body);
+export async function createProposal(db: D1Database, id: string, userId: string, change: PreparedChange) {
   const proposalId = crypto.randomUUID();
   await db.batch([
     q(db, "INSERT INTO proposals(id,dictionary_id,author_id) VALUES (?,?,?)", proposalId, id, userId),
@@ -79,9 +96,7 @@ export async function createProposal(db: D1Database, id: string, userId: string,
   return { id: proposalId, status: "open" as const, version: 1 };
 }
 
-export async function updateProposal(db: D1Database, id: string, item: string, userId: string, body: Record<string, unknown>) {
-  const version = integer(body.version, "Versión", 1);
-  const change = await prepareChange(db, id, body);
+export async function updateProposal(db: D1Database, id: string, item: string, userId: string, version: number, change: PreparedChange) {
   const result = await db.batch([
     q(db, "INSERT INTO proposal_versions(dictionary_id,proposal_id,version,operation,entry_id,base_version,payload_json,base_json) " +
       "SELECT dictionary_id,id,version+1,?,?,?,?,? FROM proposals WHERE dictionary_id=? AND id=? AND author_id=? AND status='open' AND version=?",
