@@ -1,14 +1,14 @@
 # Hono migration release state
 
-State `STAGE_1_PRODUCTION_DEPLOYMENT_IN_PROGRESS`. The baseline on `main` is `a85ebcac3295151db3a5ed1c8fa0d75ad062a34c`, verified against GitHub and the last successful production build.
+State `STAGE_2_IN_PROGRESS`. The approved Stage 1 production release on `main` is `6f7919a0dd17e9aafd1cb34762d9740f9b4a282f`. The initial baseline was `a85ebcac3295151db3a5ed1c8fa0d75ad062a34c`.
 
 | Gate | Target | Branch | Explicit approval |
 |---|---|---|---|
 | 1. Backend preview | `kogui-dictionary-preview` | `feature/backend-hono-migration` | Manually approved in the migration conversation for commit `8e3bf7f71e60ea91209479139aef49ccd6e13500`, version `35e66d2c-1142-456a-8d54-662e28a341e1`, deployment `c5071c62-0499-448d-aa31-ebd4cd8561f3` |
-| 2. Backend production | `kogui-dictionary` | `main` | Pending |
+| 2. Backend production | `kogui-dictionary` | `main` | Manually approved in the migration conversation for commit `6f7919a0dd17e9aafd1cb34762d9740f9b4a282f`, version `a7244e3d-fcc9-461a-8b81-eb0b1a67d259`, deployment `21abd1e0-ef38-49eb-833a-04f0daf072c2` |
 | 3. RPC preview | `kogui-dictionary-preview` | `feature/hono-rpc-integration` | Pending |
 | 4. RPC production | `kogui-dictionary` | `main` | Pending |
 
 Record each approval with its source commit, Worker version and deployment. Start RPC after Gate 2. The final report follows Gate 4.
 
-Stage 1 records are in [the plan](backend/PLAN.md), [status](backend/STATUS.md) and [validation](backend/VALIDATION.md). Stage 2 records begin with its approved production baseline.
+Stage 1 records are in [the plan](backend/PLAN.md), [status](backend/STATUS.md) and [validation](backend/VALIDATION.md). Stage 2 records are in [the plan](rpc/PLAN.md), [status](rpc/STATUS.md) and [validation](rpc/VALIDATION.md).
