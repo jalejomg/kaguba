@@ -1,5 +1,5 @@
+import { useDictionaryContext } from "../dictionary/context";
 import { useRef, useState } from "preact/hooks";
-import { LOGIN_URL } from "../../infrastructure/api";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import type { useAccount } from "./useAccount";
 
@@ -12,6 +12,7 @@ type HeaderProps = {
 };
 
 export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: HeaderProps) {
+  const {summary,login} = useDictionaryContext();
   const { account, status, showLogin, count, logout } = session;
   const canReview = account.role === "editor" || account.role === "admin";
   const notificationLabel = count === 1 ? "1 propuesta pendiente" : `${count} propuestas pendientes`;
@@ -35,8 +36,9 @@ export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: H
 
   return (
     <header class="site-header">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">K</span><span>Diccionario Kogui/Español</span></a>
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">K</span><span>{summary.name}</span></a>
       <div class="header-actions">
+        <a class="platform-link" href="/list">Diccionarios</a>
         <button id="notifications" class="icon-button notification-button" type="button" hidden={!canReview}
           aria-label={notificationLabel} title={notificationLabel} onClick={() => openPanel("review")}>
           <svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="none"
@@ -57,7 +59,8 @@ export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: H
           </summary>
           <div class="menu-content">
             <p id="account-status">{status}</p>
-            <a id="login-link" class="suggestion-button" href={LOGIN_URL} hidden={!showLogin}
+            {account.user && <a class="suggestion-button" href="/mis-solicitudes">Mis solicitudes de diccionario</a>}
+            <a id="login-link" class="suggestion-button" href={login} hidden={!showLogin}
               onClick={event => {
                 if (!navigator.onLine) {
                   event.preventDefault();

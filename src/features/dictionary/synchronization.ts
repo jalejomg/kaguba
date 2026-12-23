@@ -1,4 +1,4 @@
-import { api, DICTIONARY_ID } from "../../infrastructure/api.ts";
+import { api, createDictionaryApi, DICTIONARY_ID, ApiError } from "../../infrastructure/api.ts";
 import { mergeChanges, parseChangePage, parseSnapshot, type Snapshot } from "./core.mts";
 import { commitPage, initializeSnapshot, loadSnapshot } from "./storage.ts";
 
@@ -12,11 +12,10 @@ export const initialDictionaryState: DictionaryState = {
   status: "Cargando diccionario…",
 };
 
-export function createDictionary(publish: (state: DictionaryState) => void, signal: AbortSignal) {
+export function createDictionary(publish: (state: DictionaryState) => void, signal: AbortSignal,id = DICTIONARY_ID,client = id === DICTIONARY_ID ? api : createDictionaryApi(id)) {
   let { snapshot, status } = initialDictionaryState;
   let persistent = true;
   let syncing: Promise<void> | null = null;
-  const id = DICTIONARY_ID;
 
   function notify() {
     if (!signal.aborted) publish({ snapshot, status });
@@ -31,9 +30,17 @@ export function createDictionary(publish: (state: DictionaryState) => void, sign
     }
     if (!snapshot && !signal.aborted) {
       // The service worker caches the separate seed for a first offline launch.
-      const response = await fetch("./dictionary.json", { signal });
-      if (!response.ok) throw Error("No se pudo cargar el diccionario.");
-      const seed = parseSnapshot(await response.json(), id);
+      let seed: Snapshot;
+      if (id === DICTIONARY_ID) {
+        const response = await fetch("./dictionary.json",{signal});
+        if (!response.ok) throw Error("No se pudo cargar el diccionario.");
+        seed = parseSnapshot(await response.json(),id);
+      } else {
+        // A published pair starts empty. All its entries arrive through its own change history.
+        const initial = {dictionaryId:id,revision:0,entries:[]};
+        parseChangePage(initial,await client.getChanges(0,0,signal),0);
+        seed = initial;
+      }
       if (!persistent || signal.aborted) {
         snapshot = seed;
       } else {
@@ -57,8 +64,9 @@ export function createDictionary(publish: (state: DictionaryState) => void, sign
     if (!snapshot) {
       try {
         await load();
-      } catch {
-        status = "No se pudo cargar el diccionario. Conéctate e inténtalo de nuevo.";
+      } catch (error) {
+        status = error instanceof ApiError && error.status===410 ? error.message
+          : "No se pudo cargar el diccionario. Conéctate e inténtalo de nuevo.";
         notify();
         return;
       }
@@ -67,7 +75,7 @@ export function createDictionary(publish: (state: DictionaryState) => void, sign
     let head: number | undefined;
     try {
       while (snapshot && !signal.aborted) {
-        const payload = await api.getChanges(snapshot.revision, head, signal);
+        const payload = await client.getChanges(snapshot.revision,head,signal);
         if (signal.aborted) return;
         const page = parseChangePage(snapshot, payload, head);
         head = page.head;
@@ -90,7 +98,13 @@ export function createDictionary(publish: (state: DictionaryState) => void, sign
           return;
         }
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status===410) {
+        snapshot = null;
+        status = error.message;
+        notify();
+        return;
+      }
       if (snapshot) {
         status = "Copia local disponible · revisión " + snapshot.revision + " · sin sincronizar.";
         notify();

@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import type { TypedResponse } from "hono";
+import { safeReturnPath } from "./features/auth/navigation.js";
 import type { Env, User } from "./types.js";
 
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -77,19 +78,25 @@ function loginError<Status extends 429 | 503>(message: string, status: Status) {
   return new Response(message, { status }) as Response & TypedResponse<string, Status, "text">;
 }
 
-export async function startLogin(request: Request, env: Env, dictionaryId: string) {
+export async function startLogin(request: Request, env: Env, dictionaryId: string | null, returnPath: string | null = null) {
   const origin = originOf(env);
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return loginError("Google sign-in is not configured.", 503);
   const ip = request.headers.get("CF-Connecting-IP") || "local";
   if (!await rateLimit(env, "login:" + await hash(ip), 30, 600)) return loginError("Too many sign-in attempts.", 429);
   const state = randomToken(), verifier = randomToken(), nonce = randomToken();
   const now = Math.floor(Date.now() / 1000);
+  const stateHash = await hash(state);
+  const insertFlow = returnPath === null
+    ? env.DB.prepare("INSERT INTO oauth_flows(state_hash,verifier,nonce,dictionary_id,expires_at) VALUES (?,?,?,?,?)")
+      .bind(stateHash,verifier,nonce,dictionaryId,now+FLOW_SECONDS)
+    : env.DB.prepare("INSERT INTO platform_oauth_flows(state_hash,verifier,nonce,dictionary_id,return_path,expires_at) VALUES (?,?,?,?,?,?)")
+      .bind(stateHash,verifier,nonce,dictionaryId,returnPath,now+FLOW_SECONDS);
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM platform_oauth_flows WHERE expires_at<=?").bind(now),
     env.DB.prepare("DELETE FROM oauth_flows WHERE expires_at<=?").bind(now),
     env.DB.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(now),
     env.DB.prepare("DELETE FROM rate_limits WHERE expires_at<=?").bind(now),
-    env.DB.prepare("INSERT INTO oauth_flows(state_hash,verifier,nonce,dictionary_id,expires_at) VALUES (?,?,?,?,?)")
-      .bind(await hash(state), verifier, nonce, dictionaryId, now + FLOW_SECONDS),
+    insertFlow,
   ]);
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
@@ -108,9 +115,13 @@ export async function finishLogin(request: Request, env: Env, query = new URL(re
   if (!state || state !== cookieValue(request, cookieName(env, "flow")) || !code ||
       !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return fail();
   const now = Math.floor(Date.now() / 1000);
+  type Flow = { verifier:string; nonce:string; dictionary_id:string|null; return_path:string };
+  const stateHash = await hash(state);
   const flow = await env.DB.prepare(
-    "DELETE FROM oauth_flows WHERE state_hash=? AND expires_at>? RETURNING verifier,nonce,dictionary_id"
-  ).bind(await hash(state), now).first<{ verifier: string; nonce: string; dictionary_id: string }>();
+    "DELETE FROM platform_oauth_flows WHERE state_hash=? AND expires_at>? RETURNING verifier,nonce,dictionary_id,return_path"
+  ).bind(stateHash,now).first<Flow>() ?? await env.DB.prepare(
+    "DELETE FROM oauth_flows WHERE state_hash=? AND expires_at>? RETURNING verifier,nonce,dictionary_id,'/' AS return_path"
+  ).bind(stateHash,now).first<Flow>();
   if (!flow) return fail();
   try {
     const response = await fetch("https://oauth2.googleapis.com/token", {
@@ -134,13 +145,16 @@ export async function finishLogin(request: Request, env: Env, query = new URL(re
     const token = randomToken();
     const previous = cookieValue(request, cookieName(env, "session"));
     const statements = [
-      env.DB.prepare("INSERT OR IGNORE INTO dictionary_users(dictionary_id,user_id) VALUES (?,?)").bind(flow.dictionary_id, user.id),
       env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,?)")
         .bind(await hash(token), user.id, now + SESSION_SECONDS),
     ];
+    if (flow.dictionary_id) statements.push(env.DB.prepare(
+      "INSERT OR IGNORE INTO dictionary_users(dictionary_id,user_id) SELECT id,? FROM dictionaries WHERE id=? AND status='active'"
+    ).bind(user.id,flow.dictionary_id));
+    const destination = safeReturnPath(flow.return_path);
     if (previous) statements.push(env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(previous)));
     await env.DB.batch(statements);
-    return redirect(origin + "/", [clear, cookie(env, "session", token, SESSION_SECONDS)]);
+    return redirect(origin + destination, [clear, cookie(env, "session", token, SESSION_SECONDS)]);
   } catch {
     return fail();
   }

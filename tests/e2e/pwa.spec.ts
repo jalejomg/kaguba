@@ -18,9 +18,10 @@ async function search(page: Page, query: string) {
 test("fresh install, local results, offline restart and sync after reconnecting", async ({ page, context }) => {
   const site = await staticSite();
   try {
-    await page.goto(site.origin);
+    await page.goto(site.origin+"/kogui-es");
     await loaded(page);
     await controlled(page);
+    await expect(page.locator("#data-status")).toContainText("Diccionario actualizado");
     const beforeSearch = site.requests.length;
     await search(page, "MÁDRE");
     await expect(page.locator("#results mark").first()).toHaveText(/madre/i);
@@ -33,7 +34,7 @@ test("fresh install, local results, offline restart and sync after reconnecting"
 
     await page.goto(site.origin + "/qa");
     await expect(page.locator("body")).toHaveText("QA");
-    await page.goto(site.origin);
+    await page.goto(site.origin+"/kogui-es");
     await loaded(page);
     await context.setOffline(true);
     await page.reload();
@@ -116,7 +117,7 @@ test("legacy upgrade preserves drafts, a live form, existing IndexedDB and unrel
 
     await Promise.all([other.close(), page.close()]);
     const upgraded = await context.newPage();
-    await upgraded.goto(site.origin);
+    await upgraded.goto(site.origin+"/kogui-es");
     await loaded(upgraded);
     await controlled(upgraded);
     await expect(upgraded.locator("#app")).toBeAttached();

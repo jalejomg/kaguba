@@ -41,7 +41,7 @@ self.addEventListener("fetch", event => {
   if (["/api", "/qa"].some(path => url.pathname === path || url.pathname.startsWith(path + "/"))) return;
 
   if (request.mode === "navigate") {
-    if (url.pathname !== "/" && url.pathname !== "/index.html") return;
+    if (!["/","/index.html","/list","/kogui-es"].includes(url.pathname)) return;
     event.respondWith(fetch(request).catch(async error => {
       const cached = await (await caches.open(cacheName)).match("/");
       if (!cached) throw error;

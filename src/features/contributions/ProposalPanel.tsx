@@ -1,5 +1,5 @@
+import { useDictionaryContext } from "../dictionary/context";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api } from "../../infrastructure/api";
 import type { Member, Page, Proposal, ProposalMode } from "../../infrastructure/api";
 import { Modal } from "./Modal";
 import { errorMessage, operationLabels, proposalStatuses } from "./model";
@@ -29,6 +29,7 @@ interface Props {
 }
 
 export function ProposalPanel({ location: { mode, offset }, onDismiss, onNavigate, onReview, notify }: Props) {
+  const {api} = useDictionaryContext();
   const [result, setResult] = useState<PanelResult | null>(null);
   const [reload, setReload] = useState(0);
   const [roleError, setRoleError] = useState("");
@@ -51,7 +52,7 @@ export function ProposalPanel({ location: { mode, offset }, onDismiss, onNavigat
     }
     void load();
     return () => controller.abort();
-  }, [key, mode, offset]);
+  }, [api,key,mode,offset]);
 
   async function changeRole(member: Member) {
     if (pending.current || member.role === "admin") return;

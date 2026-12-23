@@ -1,11 +1,11 @@
 # Kaugian v3 release status
 
-Milestone 1 is deployed to [preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev) and awaits Manual Approval 1. The deployed source is `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` on `feature/kaugian-v3`, based on GitHub `main` at `33bd94e63fd7258261dbdf7b0e933ad3d876a3fc`.
+The user explicitly granted Manual Approval 1 for preview source `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` and Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746`. Milestone 2 is in progress on `feature/kaugian-v3`. [Preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev).
 
 | Milestone | Required decision | State |
 |---|---|---|
-| 1. Data foundation | Manual Approval 1 on preview | Deployed and technically verified. Manual QA pending. |
-| 2. Platform | Manual Approval 2 on preview | Awaiting Milestone 1 |
+| 1. Data foundation | Manual Approval 1 on preview | Explicitly approved by the user |
+| 2. Platform | Manual Approval 2 on preview | In progress |
 | 3. PWA and synchronization | Manual Approval 3 on preview | Awaiting Milestone 2 |
 | 4. Vocabulary import | Manual Approval 4 on preview | Awaiting Milestone 3 |
 | 5. Integrated candidate | Explicit approval to merge and deploy production | Awaiting Milestone 4 |
@@ -58,3 +58,9 @@ Before production migration, verify a recovery point and the known-good Worker d
 4. Save a local draft. Go offline, reload, and confirm that search and the draft survive. Reconnect and verify the dictionary status.
 
 Record the user's explicit decision against the deployed source and Worker version before starting Milestone 2.
+
+## Milestone 2 platform
+
+Migration `0003_platform.sql` adds the registry metadata, request queue, global administrator and audit records. It extends the scoped review and publication guards and keeps the original OAuth flow table readable. New sign-in flows keep their return path separately and join a dictionary only when the sign-in selected that dictionary. Existing sessions still use the same cookies. Approval resolves provisional languages explicitly and commits languages, dictionary, membership, request decision and audit together.
+
+The preview bootstrap uses the existing application user ID and Google subject. An operator verifies a single matching account with an email previously verified by Google before running `node scripts/bootstrap-platform-admin.cjs ID_PERSISTENTE SUBJECT_GOOGLE`. Apply the generated SQL only to the intended D1 binding, then verify the singleton role and `bootstrap` audit row. The email is a lookup aid and authorization always uses the stored user ID. The production bootstrap remains subject to the production release gate.

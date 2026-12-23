@@ -3,17 +3,17 @@ import { HttpError } from "../../shared/errors.js";
 import { queryInt } from "../../shared/validation.js";
 import type { D1Database, User, Role } from "../../types.js";
 import { dictionary } from "../dictionaries/service.js";
+import { isSuperAdmin } from "../platform/administration.js";
 import { requireAdmin, roleFor } from "./access.js";
 
 export async function account(db: D1Database, id: string, user: User | null, loginConfigured: boolean) {
-  const joined = user
-    ? !!await q(db, "SELECT 1 FROM dictionary_users WHERE dictionary_id=? AND user_id=?", id, user.id).first()
-    : false;
+  const joined = !!user && (!!await q(db, "SELECT 1 FROM dictionary_users WHERE dictionary_id=? AND user_id=?", id, user.id).first()
+    || await isSuperAdmin(db,user.id));
   return { user, role: await roleFor(db, id, user), joined, loginConfigured };
 }
 
 export async function join(db: D1Database, id: string, user: User) {
-  await q(db, "INSERT OR IGNORE INTO dictionary_users(dictionary_id,user_id) VALUES (?,?)", id, user.id).run();
+  await q(db, "INSERT OR IGNORE INTO dictionary_users(dictionary_id,user_id) SELECT id,? FROM dictionaries WHERE id=? AND status='active'", user.id,id).run();
   return { ok: true as const };
 }
 
@@ -37,15 +37,16 @@ export async function setRole(db: D1Database, id: string, actor: User, target: s
   if (target === d.admin_user_id) throw new HttpError(400, "No se puede cambiar el administrador.");
   if (!await q(db, "SELECT 1 FROM dictionary_users WHERE dictionary_id=? AND user_id=?", id, target).first())
     throw new HttpError(404, "Usuario no encontrado.");
-  const guard = "EXISTS(SELECT 1 FROM dictionaries WHERE id=? AND admin_user_id=?)";
+  const guard = "EXISTS(SELECT 1 FROM dictionaries WHERE id=? AND status='active' AND admin_user_id IS NOT ? " +
+    "AND (admin_user_id=? OR EXISTS (SELECT 1 FROM platform_admins WHERE user_id=?)))";
   const action = role === "editor" ? "grant" : "revoke";
   await db.batch([
     q(db, "INSERT INTO membership_audit(id,dictionary_id,actor_id,user_id,action) SELECT ?,?,?,?,? WHERE " + guard +
       " AND " + (role === "editor" ? "NOT " : "") + "EXISTS(SELECT 1 FROM dictionary_editors WHERE dictionary_id=? AND user_id=?)",
-      crypto.randomUUID(), id, actor.id, target, action, id, actor.id, id, target),
+      crypto.randomUUID(), id, actor.id, target, action, id,target,actor.id,actor.id, id, target),
     role === "editor"
-      ? q(db, "INSERT OR IGNORE INTO dictionary_editors(dictionary_id,user_id) SELECT ?,? WHERE " + guard, id, target, id, actor.id)
-      : q(db, "DELETE FROM dictionary_editors WHERE dictionary_id=? AND user_id=? AND " + guard, id, target, id, actor.id),
+      ? q(db, "INSERT OR IGNORE INTO dictionary_editors(dictionary_id,user_id) SELECT ?,? WHERE " + guard, id,target,id,target,actor.id,actor.id)
+      : q(db, "DELETE FROM dictionary_editors WHERE dictionary_id=? AND user_id=? AND " + guard, id,target,id,target,actor.id,actor.id),
   ]);
   return { ok: true as const };
 }

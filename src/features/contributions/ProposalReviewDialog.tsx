@@ -1,5 +1,5 @@
+import { useDictionaryContext } from "../dictionary/context";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api } from "../../infrastructure/api";
 import type { Account, Proposal, ReviewDecision } from "../../infrastructure/api";
 import { Modal } from "./Modal";
 import { describeEntry, errorMessage, operationLabels, proposalStatuses, proposedText } from "./model";
@@ -14,6 +14,7 @@ interface Props {
 }
 
 export function ProposalReviewDialog({ id, account, onBack, onEdit, onReviewed }: Props) {
+  const {api} = useDictionaryContext();
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -31,7 +32,7 @@ export function ProposalReviewDialog({ id, account, onBack, onEdit, onReviewed }
       if (!controller.signal.aborted) setLoadError(errorMessage(error));
     });
     return () => controller.abort();
-  }, [id]);
+  }, [api,id]);
 
   async function doAction(action: () => Promise<void>) {
     if (pending.current) return;

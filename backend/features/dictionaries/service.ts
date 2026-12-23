@@ -4,9 +4,10 @@ import { queryInt, validId } from "../../shared/validation.js";
 import type { D1Database, Entry } from "../../types.js";
 
 export async function dictionary(db: D1Database, id: string) {
-  const row = await q(db, "SELECT id,name,source_language,target_language,admin_user_id,revision FROM dictionaries WHERE id=?", id)
-    .first<{ id: string; name: string; source_language: string; target_language: string; admin_user_id: string | null; revision: number }>();
+  const row = await q(db, "SELECT id,name,source_language,target_language,admin_user_id,revision,status,slug FROM dictionaries WHERE id=?", id)
+    .first<{ id: string; name: string; source_language: string; target_language: string; admin_user_id: string | null; revision: number; slug: string; status: "active" | "suspended" }>();
   if (!row) throw new HttpError(404, "Diccionario no encontrado.");
+  if (row.status === "suspended") throw new HttpError(410, "Este diccionario no está disponible temporalmente.");
   return row;
 }
 export async function readEntry(db: D1Database, dictionaryId: string, id: string): Promise<Entry> {

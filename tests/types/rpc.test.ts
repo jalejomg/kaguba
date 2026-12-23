@@ -23,6 +23,9 @@ type Sync = Assert<Equal<InferResponseType<Dictionary["changes"]["$get"], 200>["
 type List = Assert<Equal<InferResponseType<Dictionary["proposals"]["$get"], 200>["nextOffset"], number | null>>;
 type NewEntryProposal = Extract<InferResponseType<Proposal["$get"], 200>, { operation: "create_entry" }>;
 type NewEntryWord = Assert<Equal<NewEntryProposal["payload"]["word"], string>>;
+type Platform = Client["api"]["platform"];
+type PublicPairHasSlug = Assert<Equal<InferResponseType<Platform["catalog"]["$get"], 200>["items"][number]["slug"], string>>;
+type PlatformSession = Assert<Equal<InferResponseType<Platform["me"]["$get"], 200>["superAdmin"], boolean>>;
 type ReviewDecision = Assert<Equal<InferRequestType<Proposal["review"]["$post"]>["json"]["decision"], "approve" | "deny">>;
 
 function requestContracts(client: Client) {
@@ -33,6 +36,12 @@ function requestContracts(client: Client) {
   const detail = { ...param, proposalId: "proposal" };
 
   void client.api.auth.login.$get({ query: { dictionary: param.dictionaryId } });
+  void client.api.auth.login.$get({query:{returnTo:"/mis-solicitudes"}});
+  void client.api.platform.requests.$post({json:{primary:{kind:"registered",id:"kogui"},
+    target:{kind:"new",name:"Propuesto",description:"Comunidad"},explanation:"Uso comunitario"}});
+  void client.api.platform.admin.dictionaries[":id"].status.$patch({param:{id:"diccionario"},json:{status:"suspended"}});
+  // @ts-expect-error Platform requests cannot name another user as the applicant.
+  void client.api.platform.requests.$post({json:{primary:{kind:"registered",id:"kogui"},target:{kind:"registered",id:"en"},explanation:"Motivo",applicantId:"other"}});
   void dictionary.$get({ param });
   void dictionary.changes.$get({ param, query: { since: "12", until: "20" } });
   void proposals.$get({ param, query: { offset: "0", mine: "1" } });
