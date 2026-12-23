@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "preact/hooks";
-import { platformApi, type CatalogDictionary } from "../../infrastructure/api";
+import { useEffect, useState } from "preact/hooks";
+import { platformApi } from "../../infrastructure/api";
+import { ActionIcon } from "../../ui/ActionIcon";
 import { normalizeSearch } from "../dictionary/core.mts";
 import { removePack } from "../dictionary/storage";
-import { createDictionary, type DictionaryState } from "../dictionary/synchronization";
+import { usePackDownloads } from "../dictionary/usePackDownloads";
 import { packSummary, usePacks } from "../dictionary/usePacks";
 import { Pagination } from "./Requests";
 import { useResource } from "./resources";
@@ -12,8 +13,7 @@ export function Catalog() {
   const [search,setSearch] = useState("");
   const [query,setQuery] = useState("");
   const [online,setOnline] = useState(navigator.onLine);
-  const [jobs,setJobs] = useState<Record<string,DictionaryState & {running?:boolean}>>({});
-  const controllers = useRef(new Map<string,AbortController>());
+  const { jobs, report, download, cancel } = usePackDownloads();
   const {packs,storageError} = usePacks();
   const result = useResource(signal => online
     ? platformApi.catalog(offset,signal,query)
@@ -21,43 +21,16 @@ export function Catalog() {
 
   useEffect(() => {
     const connectivity = () => setOnline(navigator.onLine);
-    const running = controllers.current;
     addEventListener("online", connectivity);
     addEventListener("offline", connectivity);
     return () => {
       removeEventListener("online", connectivity);
       removeEventListener("offline", connectivity);
-      for (const controller of running.values()) controller.abort();
-      running.clear();
     };
   }, []);
 
-  function report(id: string, result: DictionaryState & {running?:boolean}) {
-    setJobs(previous => ({...previous, [id]:result}));
-  }
-  function download(item: CatalogDictionary) {
-    if (controllers.current.has(item.id) || !navigator.onLine) return;
-    const controller = new AbortController();
-    controllers.current.set(item.id, controller);
-    let state: DictionaryState = { snapshot:null, status:"Preparando la descarga…" };
-    report(item.id,{...state,running:true});
-    const run = createDictionary(next => {
-      state = next;
-      report(item.id,{...next,running:true});
-    },controller.signal,item.id,undefined,{summary:item,requireStorage:true});
-    void run().finally(() => {
-      if (controllers.current.get(item.id) !== controller) return;
-      controllers.current.delete(item.id);
-      if (!controller.signal.aborted) report(item.id,{...state,running:false});
-    });
-  }
-  function cancel(id: string) {
-    controllers.current.get(id)?.abort();
-    controllers.current.delete(id);
-    report(id,{snapshot:null,status:"Descarga pausada."});
-  }
   async function remove(id: string) {
-    if (controllers.current.has(id)) cancel(id);
+    if (jobs[id]?.running) cancel(id);
     try {
       await removePack(id);
       report(id,{snapshot:null,status:"Copia local eliminada."});
@@ -86,11 +59,14 @@ export function Catalog() {
               pack.complete ? "Disponible sin conexión · revisión " + pack.revision : "Descarga pendiente · revisión " + pack.revision}</p>
             {job && <p role="status">{job.status}{job.progress && " · " + job.progress.revision + " de " + job.progress.head}</p>}
             <div class="platform-actions">
-              {pack.complete && !pack.unavailable && <a class="suggestion-button" href={"/"+item.slug}>Abrir sin conexión</a>}
-              {job?.running ? <button class="suggestion-button" type="button" onClick={() => cancel(item.id)}>Pausar descarga</button> :
+              {pack.complete && !pack.unavailable && <a class="icon-button" href={"/"+item.slug} aria-label="Abrir sin conexión" title="Abrir sin conexión"><ActionIcon name="book"/></a>}
+              {job?.running ? <button class="icon-button" type="button" onClick={() => cancel(item.id)}
+                    aria-label="Pausar descarga" title="Pausar descarga"><ActionIcon name="pause"/></button> :
                 !pack.complete && !pack.unavailable && online &&
-                  <button class="suggestion-button" type="button" onClick={() => download(item)}>Reanudar descarga</button>}
-              <button class="suggestion-button" type="button" onClick={() => void remove(item.id)}>Quitar copia local</button>
+                  <button class="icon-button" type="button" onClick={() => download(item)}
+                    aria-label="Reanudar descarga" title="Reanudar descarga"><ActionIcon name="download"/></button>}
+              <button class="icon-button" type="button" onClick={() => void remove(item.id)}
+                aria-label="Quitar copia local" title="Quitar copia local"><ActionIcon name="remove"/></button>
             </div>
           </article>;
         })}
@@ -104,8 +80,9 @@ export function Catalog() {
           event.preventDefault(); setOffset(0); setQuery(normalizeSearch(search.trim()));
         }}>
           <label>Buscar por idioma<input type="search" maxLength={50} value={search} onInput={event => setSearch(event.currentTarget.value)}/></label>
-          <button class="suggestion-button primary-action" type="submit">Buscar</button>
-          {query && <button class="suggestion-button" type="button" onClick={() => {setSearch("");setQuery("");setOffset(0);}}>Limpiar</button>}
+          <button class="icon-button primary-action" type="submit" aria-label="Buscar" title="Buscar"><ActionIcon name="search"/></button>
+          {query && <button class="icon-button" type="button" aria-label="Limpiar" title="Limpiar"
+            onClick={() => {setSearch("");setQuery("");setOffset(0);}}><ActionIcon name="clear"/></button>}
         </form>
         {result.error && <p role="alert">{result.error} <button class="suggestion-button" type="button" onClick={result.reload}>Reintentar</button></p>}
         {!result.data && !result.error && <p role="status">Cargando diccionarios…</p>}
@@ -120,15 +97,17 @@ export function Catalog() {
                 {pack?.complete && <p>Descargado en este dispositivo</p>}
                 {job && !pack && <p role="status">{job.status}{job.progress && " · " + job.progress.revision + " de " + job.progress.head}</p>}
                 <div class="platform-actions">
-                  <a class="suggestion-button" href={"/"+item.slug}>Abrir diccionario</a>
+                  <a class="icon-button" href={"/"+item.slug} aria-label="Abrir diccionario" title="Abrir diccionario"><ActionIcon name="book"/></a>
                   {!pack && (job?.running
-                    ? <button class="suggestion-button" type="button" onClick={() => cancel(item.id)}>Pausar descarga</button>
-                    : <button class="suggestion-button" type="button" onClick={() => download(item)}>Descargar</button>)}
+                    ? <button class="icon-button" type="button" onClick={() => cancel(item.id)}
+                    aria-label="Pausar descarga" title="Pausar descarga"><ActionIcon name="pause"/></button>
+                    : <button class="icon-button" type="button" onClick={() => download(item)}
+                      aria-label="Descargar" title="Descargar"><ActionIcon name="download"/></button>)}
                 </div>
               </article>;
             })}
           </div>
-          <Pagination offset={offset} next={result.data.nextOffset} onChange={setOffset}/>
+          <Pagination offset={offset} next={result.data.nextOffset} onChange={setOffset} icons/>
         </>}
       </>}
     </section>

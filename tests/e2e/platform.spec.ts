@@ -46,6 +46,10 @@ test("platform landing, private requests, approval, empty dictionary and lifecyc
     await review.getByRole("button",{name:"Aprobar y crear diccionario"}).click();
     await expect(review).toHaveCount(0);
     await page.goto("/list");
+    const account = page.getByLabel("Mi cuenta", { exact: true });
+    await expect(account).toHaveAttribute("title", "Mi cuenta");
+    await expect(account.locator("svg")).toBeVisible();
+    await expect(account).toHaveText("");
     await page.getByLabel("Buscar por idioma").fill(language);
     await page.getByRole("button",{name:"Buscar",exact:true}).click();
     await page.locator("article").filter({hasText:language}).getByRole("link",{name:"Abrir diccionario"}).click();

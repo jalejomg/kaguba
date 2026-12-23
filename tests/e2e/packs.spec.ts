@@ -42,6 +42,7 @@ test("standalone launch, selective packs, offline switching, removal and reconne
     await actor(administrator,baseURL,"qa-admin");
     const first = await create(operator,baseURL,suffix+"a");
     const second = await create(operator,baseURL,suffix+"b");
+    const third = await create(operator,baseURL,suffix+"c");
     const word="primera"+suffix;
     await write(administrator,baseURL,first.id,word);
 
@@ -65,10 +66,25 @@ test("standalone launch, selective packs, offline switching, removal and reconne
 
     await localCards.locator("article").filter({hasText:first.name}).getByRole("link",{name:"Abrir sin conexión"}).click();
     await find(page,word);
+    const switcher = page.getByLabel("Diccionario " + first.name + "/Español", { exact: true });
+    await switcher.click();
+    const dictionaryMenu = page.getByRole("navigation", { name: "Cambiar diccionario" });
+    const rows = dictionaryMenu.getByRole("listitem");
+    await expect(rows.nth(0)).toContainText(first.name);
+    await expect(rows.nth(1)).toContainText(second.name);
+    await expect(rows.nth(1).getByRole("img", { name: "Disponible sin conexión" })).toBeVisible();
+    const thirdRow = rows.filter({ hasText: third.name });
+    const download = thirdRow.getByRole("button", { name: "Descargar Diccionario " + third.name + "/Español" });
+    await expect(download).toHaveAttribute("title", "Descargar Diccionario " + third.name + "/Español");
+    await download.click();
+    await expect(thirdRow.getByRole("img", { name: "Disponible sin conexión" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp("/" + first.slug + "$"));
+    await switcher.click();
     await context.setOffline(true);
     await page.reload();
     await find(page,word);
-    await page.getByRole("combobox",{name:"Cambiar diccionario"}).selectOption(second.slug);
+    await switcher.click();
+    await dictionaryMenu.getByRole("link", { name: "Diccionario " + second.name + "/Español" }).click();
     await expect(page).toHaveURL(new RegExp("/"+second.slug+"$"));
     await expect(page.getByText("Este diccionario aún no tiene entradas.",{exact:false})).toBeVisible();
     await page.getByRole("button",{name:"Agregar palabra"}).click();
@@ -99,6 +115,8 @@ test("standalone launch, selective packs, offline switching, removal and reconne
     await context.setOffline(false);
     await expect(page.locator("#data-status")).toContainText("revisión 2");
     await find(page,newWord);
+    await page.getByRole("link", { name: "Catálogo de diccionarios" }).click();
+    await expect(page).toHaveURL(/\/list$/);
   } finally {
     await context.setOffline(false);
     await operator.dispose();

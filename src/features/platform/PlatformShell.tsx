@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { loginUrl } from "../../infrastructure/api";
+import { ActionIcon, CatalogLogo } from "../../ui/ActionIcon";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { errorMessage } from "../contributions/model";
 import type { usePlatformAccount } from "./resources";
@@ -10,12 +11,12 @@ export function PlatformShell({session,error,logout,children}:{children:Componen
   const [busy,setBusy]=useState(false);
   return <>
     <header class="site-header platform-header">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">K</span><span>Kaugian</span></a>
+      <CatalogLogo wordmark/>
       <div class="header-actions">
-        <a class="platform-link" href="/list">Diccionarios</a>
+        {location.pathname !== "/" && <a class="icon-button" href="/#inicio" aria-label="Inicio" title="Inicio"><ActionIcon name="home"/></a>}
         <ThemeToggle/>
         {session?.user ? <details class="account-menu">
-          <summary class="platform-link">Mi cuenta</summary>
+          <summary class="icon-button" aria-label="Mi cuenta" title="Mi cuenta"><ActionIcon name="account"/></summary>
           <div class="menu-content">
             <p>{session.user.display_name}</p>
             <a class="suggestion-button" href="/mis-solicitudes">Mis solicitudes</a>
@@ -27,7 +28,8 @@ export function PlatformShell({session,error,logout,children}:{children:Componen
               finally{setBusy(false);}
             }}>Cerrar sesión</button>
           </div>
-        </details> : session?.loginConfigured && <a class="platform-link" href={loginUrl(location.pathname)}>Entrar con Google</a>}
+        </details> : session?.loginConfigured && <a class="icon-button" href={loginUrl(location.pathname)}
+          aria-label="Entrar con Google" title="Entrar con Google"><ActionIcon name="login"/></a>}
       </div>
     </header>
     <main class="page-content platform-page">

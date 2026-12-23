@@ -45,7 +45,7 @@ function InstallAction() {
 }
 export function Landing({account}:{account:PlatformAccount|null}) {
   return <>
-    <section class="platform-hero">
+    <section class="platform-hero" id="inicio">
       <div>
         <h1>Diccionarios que hacemos entre todos</h1>
         <p>Busca palabras y traducciones, comparte lo que sabes y ayuda a mejorar cada diccionario.</p>

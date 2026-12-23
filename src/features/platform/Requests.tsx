@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { ApiError, loginUrl, platformApi, type DictionaryRequest, type Language, type LanguageChoice,
   type PairConflict, type PlatformAccount, type RequestInput } from "../../infrastructure/api";
 import { errorMessage } from "../contributions/model";
+import { ActionIcon } from "../../ui/ActionIcon";
 import { readLanguages, useResource } from "./resources";
 
 const storageKey = "kaugian:dictionary-request";
@@ -94,11 +95,17 @@ export function RequestForm({account}:{account:PlatformAccount|null}) {
   </section>;
 }
 
-export function Pagination({offset,next,onChange}:{offset:number;next:number|null;onChange:(offset:number)=>void}) {
+export function Pagination({offset,next,onChange,icons=false}:{
+  offset:number;next:number|null;onChange:(offset:number)=>void;icons?:boolean;
+}) {
   if (!offset && next===null) return null;
   return <nav aria-label="Páginas" class="platform-actions">
-    {offset>0 && <button class="suggestion-button" type="button" onClick={()=>onChange(Math.max(0,offset-50))}>Anterior</button>}
-    {next!==null && <button class="suggestion-button" type="button" onClick={()=>onChange(next)}>Siguiente</button>}
+    {offset>0 && <button class={icons ? "icon-button" : "suggestion-button"} type="button"
+      aria-label={icons ? "Página anterior" : undefined} title={icons ? "Página anterior" : undefined}
+      onClick={()=>onChange(Math.max(0,offset-50))}>{icons ? <ActionIcon name="previous"/> : "Anterior"}</button>}
+    {next!==null && <button class={icons ? "icon-button" : "suggestion-button"} type="button"
+      aria-label={icons ? "Página siguiente" : undefined} title={icons ? "Página siguiente" : undefined}
+      onClick={()=>onChange(next)}>{icons ? <ActionIcon name="next"/> : "Siguiente"}</button>}
   </nav>;
 }
 export function RequestCard({request,children}:{request:DictionaryRequest;children?:ComponentChildren}) {
