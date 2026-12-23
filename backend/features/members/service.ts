@@ -27,9 +27,12 @@ export async function members(db: D1Database, id: string, user: User, query: URL
     "WHERE m.dictionary_id=? ORDER BY u.display_name,u.id LIMIT 101 OFFSET ?", id, offset).all<User & { role: Exclude<Role, "anonymous"> }>()).results;
   return { items: rows.slice(0, 100), nextOffset: rows.length > 100 ? offset + 100 : null };
 }
-export async function setRole(db: D1Database, id: string, actor: User, target: string, role: unknown) {
-  await requireAdmin(db, id, actor);
+export function readAssignableRole(role: unknown) {
   if (role !== "reader" && role !== "editor") throw new HttpError(400, "Rol no válido.");
+  return role;
+}
+
+export async function setRole(db: D1Database, id: string, actor: User, target: string, role: ReturnType<typeof readAssignableRole>) {
   const d = await dictionary(db, id);
   if (target === d.admin_user_id) throw new HttpError(400, "No se puede cambiar el administrador.");
   if (!await q(db, "SELECT 1 FROM dictionary_users WHERE dictionary_id=? AND user_id=?", id, target).first())

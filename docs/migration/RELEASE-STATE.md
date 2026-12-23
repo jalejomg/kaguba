@@ -1,6 +1,6 @@
 # Hono migration release state
 
-State `STAGE_2_IN_PROGRESS`. The approved Stage 1 production release on `main` is `6f7919a0dd17e9aafd1cb34762d9740f9b4a282f`. The initial baseline was `a85ebcac3295151db3a5ed1c8fa0d75ad062a34c`.
+State `STAGE_2_PREVIEW_DEPLOYMENT_IN_PROGRESS`. The approved Stage 1 production release on `main` is `6f7919a0dd17e9aafd1cb34762d9740f9b4a282f`. The initial baseline was `a85ebcac3295151db3a5ed1c8fa0d75ad062a34c`.
 
 | Gate | Target | Branch | Explicit approval |
 |---|---|---|---|

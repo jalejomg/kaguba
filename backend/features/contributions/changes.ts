@@ -4,13 +4,21 @@ import { integer, normalize, text, validId } from "../../shared/validation.js";
 import type { D1Database, Operation } from "../../types.js";
 import { readEntry } from "../dictionaries/service.js";
 
+type EntryReference = { entryId: string; baseVersion: number };
+export type ChangeRequest =
+  | { operation: "create_entry"; word: string; translations?: string[] | null }
+  | (EntryReference & { operation: "update_word"; word: string })
+  | (EntryReference & { operation: "add_translation"; text: string })
+  | (EntryReference & { operation: "update_translation"; translationId: string; text: string });
+
 export interface PreparedChange {
   operation: Operation; entryId: string | null; baseVersion: number | null;
   payloadJson: string; baseJson: string | null;
 }
 export async function prepareChange(db: D1Database, dictionaryId: string, body: Record<string, unknown>): Promise<PreparedChange> {
-  const operation = body.operation as Operation;
-  if (!["create_entry", "update_word", "add_translation", "update_translation"].includes(operation))
+  const operation = body.operation;
+  if (operation !== "create_entry" && operation !== "update_word" &&
+      operation !== "add_translation" && operation !== "update_translation")
     throw new HttpError(400, "Tipo de cambio no válido.");
   const makeTranslation = (value: unknown) => {
     const t = text(value, 4000, "Traducción");
@@ -45,8 +53,7 @@ export async function prepareChange(db: D1Database, dictionaryId: string, body: 
   }
   return { operation, entryId: body.entryId, baseVersion, payloadJson: JSON.stringify(payload), baseJson: JSON.stringify(base) };
 }
-export async function publishEdit(db: D1Database, dictionaryId: string, userId: string, body: Record<string, unknown>) {
-  const change = await prepareChange(db, dictionaryId, body);
+export async function publishEdit(db: D1Database, dictionaryId: string, userId: string, change: PreparedChange) {
   await q(db, "INSERT INTO applied_changes(id,dictionary_id,actor_id,operation,entry_id,base_version,payload_json) VALUES (?,?,?,?,?,?,?)",
     crypto.randomUUID(), dictionaryId, userId, change.operation, change.entryId || crypto.randomUUID(), change.baseVersion, change.payloadJson).run();
   return { ok: true as const };

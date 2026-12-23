@@ -1,7 +1,9 @@
 import { HttpError } from "../shared/errors.js";
 
+export const apiJsonHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+
 export function json(value: unknown, status = 200): Response {
-  return Response.json(value, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  return Response.json(value, { status, headers: apiJsonHeaders });
 }
 
 export const routeNotFound = () => json({ error: "Ruta no encontrada." }, 404);

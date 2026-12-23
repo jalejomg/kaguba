@@ -1,89 +1,46 @@
+import { hc, type ClientRequestOptions, type InferRequestType, type InferResponseType } from "hono/client";
+import type { AppType } from "../../backend/app.ts";
 import type { Entry, Role, Translation, User } from "../../backend/types.ts";
 import { parseEntry } from "../features/dictionary/core.mts";
 
 export const DICTIONARY_ID = "kogui-es";
-const dictionaryPath = `/api/dictionaries/${DICTIONARY_ID}`;
 export const LOGIN_URL = `/api/auth/login?dictionary=${DICTIONARY_ID}`;
 
+const rpc = hc<AppType>("/");
+const dictionary = rpc.api.dictionaries[":dictionaryId"];
+const dictionaryParams = { dictionaryId: DICTIONARY_ID };
+const proposal = dictionary.proposals[":proposalId"];
+const member = dictionary.members[":memberId"];
+
 export type { Entry, Role, Translation, User };
-
-export interface Account {
-  user: User | null;
-  role: Role;
-  joined: boolean;
-  loginConfigured: boolean;
-}
-
-export interface Member extends User {
-  role: Exclude<Role, "anonymous">;
-}
-
-interface EntryReference {
-  entryId: string;
-  baseVersion: number;
-}
-
-export type ChangeInput =
-  | { operation: "create_entry"; word: string; translations: string[] }
-  | (EntryReference & { operation: "update_word"; word: string })
-  | (EntryReference & { operation: "add_translation"; text: string })
-  | (EntryReference & { operation: "update_translation"; translationId: string; text: string });
-
-export type ProposalStatus = "open" | "applied" | "closed";
+export type Account = InferResponseType<typeof dictionary.me.$get, 200>;
+export type Proposal = InferResponseType<typeof proposal.$get, 200>;
+export type ProposalStatus = Proposal["status"];
+export type ProposalReview = Proposal["reviews"][number];
 export type ProposalMode = "mine" | "review";
-export type ReviewDecision = "approve" | "deny";
+export type Member = MemberPage["items"][number];
+export type Page<T> = Omit<ProposalPage, "items"> & { items: T[] };
 
-export interface ProposalReview {
-  reviewerId: string;
-  name: string;
-  decision: ReviewDecision;
-  reason: string | null;
-  suggestion: string | null;
-}
+type ProposalPage = InferResponseType<typeof dictionary.proposals.$get, 200>;
+type MemberPage = InferResponseType<typeof dictionary.members.$get, 200>;
+type ProposalMutation = InferResponseType<typeof dictionary.proposals.$post, 201>;
+type Acknowledgement = InferResponseType<typeof dictionary.join.$post, 200>;
+type MemberRoleInput = InferRequestType<typeof member.$patch>["json"]["role"];
 
-interface ProposalSummary {
-  id: string;
-  author_id: string;
-  author_name: string;
-  version: number;
-  status: ProposalStatus;
-  created_at: string;
-  resolved_at: string | null;
-  closure_reason: string | null;
-  approvals: number;
-  reviews: ProposalReview[];
-}
+type ChangeRequest = InferRequestType<typeof dictionary.proposals.$post>["json"];
+type NewEntryRequest = Extract<ChangeRequest, { operation: "create_entry" }>;
+export type ChangeInput = Exclude<ChangeRequest, NewEntryRequest>
+  | (NewEntryRequest & { translations: NonNullable<NewEntryRequest["translations"]> });
 
-interface ProposalReference {
-  entry_id: string;
-  base_version: number;
-  base: Entry;
-}
+type ReviewRequest = InferRequestType<typeof proposal.review.$post>["json"];
+type ReviewInput = Omit<ReviewRequest, "reason" | "suggestion"> & {
+  reason?: NonNullable<ReviewRequest["reason"]>;
+  suggestion?: NonNullable<ReviewRequest["suggestion"]>;
+};
+export type ReviewDecision = ReviewInput["decision"];
 
-export type Proposal = ProposalSummary & (
-  | { operation: "create_entry"; entry_id: null; base_version: null; base: null; payload: { word: string; translations: Translation[] } }
-  | (ProposalReference & { operation: "update_word"; payload: { word: string } })
-  | (ProposalReference & { operation: "add_translation"; payload: { translation: Translation } })
-  | (ProposalReference & { operation: "update_translation"; payload: { translationId: string; text: string } })
-);
-
-export interface Page<T> {
-  items: T[];
-  nextOffset: number | null;
-}
-
-interface ProposalMutation {
-  id: string;
-  version: number;
-  status: "open";
-}
-
-interface ReviewInput {
-  version: number;
-  decision: ReviewDecision;
-  reason?: string;
-  suggestion?: string;
-}
+type CloseRequest = InferRequestType<typeof proposal.close.$post>["json"];
+type CloseInput = Omit<CloseRequest, "reason"> & { reason?: NonNullable<CloseRequest["reason"]> };
 
 export class ApiError extends Error {
   readonly status: number;
@@ -95,35 +52,39 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions {
-  method?: "GET" | "POST" | "PATCH";
-  body?: object;
+interface RequestTiming {
   signal?: AbortSignal;
   timeoutMs?: number;
 }
 
+interface RequestOptions extends RequestTiming {
+  method?: "GET" | "POST" | "PATCH";
+  body?: object;
+}
+
+type SendRequest = (options: ClientRequestOptions) => Promise<Response>;
+
 const connectionError = "No se pudo conectar al servicio.";
 const requestError = "No se pudo completar la solicitud.";
+const emptyJson = { headers: { "Content-Type": "application/json" }, body: "{}" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export async function requestJson(path: string, options: RequestOptions = {}): Promise<unknown> {
-  const { method = "GET", body, signal, timeoutMs = 12_000 } = options;
+async function readJson(send: SendRequest, { signal, timeoutMs = 12_000 }: RequestTiming = {}): Promise<unknown> {
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal?.aborted) abort();
   signal?.addEventListener("abort", abort, { once: true });
   const timeout = setTimeout(abort, timeoutMs);
   try {
-    const response = await fetch(path, {
-      method,
-      signal: controller.signal,
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+    const response = await send({
+      init: {
+        signal: controller.signal,
+        credentials: "same-origin",
+        cache: "no-store",
+      },
     });
     let data: unknown;
     try {
@@ -144,6 +105,16 @@ export async function requestJson(path: string, options: RequestOptions = {}): P
     clearTimeout(timeout);
     signal?.removeEventListener("abort", abort);
   }
+}
+
+export function requestJson(path: string, options: RequestOptions = {}): Promise<unknown> {
+  const { method = "GET", body } = options;
+  return readJson(({ init }) => fetch(path, {
+    ...init,
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }), options);
 }
 
 function isVersion(value: unknown): value is number {
@@ -224,7 +195,7 @@ function isProposalMutation(value: unknown): value is ProposalMutation {
   return isRecord(value) && isId(value.id) && isVersion(value.version) && value.status === "open";
 }
 
-function isOk(value: unknown): value is { ok: true } {
+function isOk(value: unknown): value is Acknowledgement {
   return isRecord(value) && value.ok === true;
 }
 
@@ -232,64 +203,75 @@ function isStatus(value: unknown): value is { status: ProposalStatus } {
   return isRecord(value) && isProposalStatus(value.status);
 }
 
-async function validated<T>(path: string, validate: (value: unknown) => value is T, options?: RequestOptions): Promise<T> {
-  const value = await requestJson(path, options);
+async function validated<T>(send: SendRequest, validate: (value: unknown) => value is T, timing?: RequestTiming): Promise<T> {
+  const value = await readJson(send, timing);
   if (!validate(value)) throw new Error(connectionError);
   return value;
 }
 
-function proposalPath(id: string) {
-  return `${dictionaryPath}/proposals/${encodeURIComponent(id)}`;
+function proposalParams(id: string) {
+  return { ...dictionaryParams, proposalId: encodeURIComponent(id) };
 }
 
 export const api = {
   getAccount(signal?: AbortSignal) {
-    return validated(`${dictionaryPath}/me`, isAccount, { signal });
+    return validated(options => dictionary.me.$get({ param: dictionaryParams }, options), isAccount, { signal });
   },
   join(signal?: AbortSignal) {
-    return validated(`${dictionaryPath}/join`, isOk, { method: "POST", body: {}, signal });
+    return validated(({ init }) => dictionary.join.$post({ param: dictionaryParams }, { init: { ...init, ...emptyJson } }),
+      isOk, { signal });
   },
   logout(signal?: AbortSignal) {
-    return validated("/api/auth/logout", isOk, { method: "POST", body: {}, signal });
+    return validated(({ init }) => rpc.api.auth.logout.$post(undefined, { init: { ...init, ...emptyJson } }), isOk, { signal });
   },
   getEntry(id: string, signal?: AbortSignal) {
-    return validated(`${dictionaryPath}/entries/${encodeURIComponent(id)}`, isEntry, { signal });
+    const param = { ...dictionaryParams, entryId: encodeURIComponent(id) };
+    return validated(options => dictionary.entries[":entryId"].$get({ param }, options), isEntry, { signal });
   },
   getChanges(since: number, until: number | undefined, signal?: AbortSignal) {
-    const query = `?since=${since}${until === undefined ? "" : `&until=${until}`}`;
-    return requestJson(`${dictionaryPath}/changes${query}`, { signal, timeoutMs: 10_000 });
+    const query = { since: String(since), until: until === undefined ? undefined : String(until) };
+    return readJson(options => dictionary.changes.$get({ param: dictionaryParams, query }, options), { signal, timeoutMs: 10_000 });
   },
   listProposals(mode: ProposalMode, offset: number, signal?: AbortSignal) {
-    const query = `?offset=${offset}${mode === "mine" ? "&mine=1" : ""}`;
-    return validated(`${dictionaryPath}/proposals${query}`, (value): value is Page<Proposal> => isPage(value, isProposal), { signal });
+    const query = { offset: String(offset), mine: mode === "mine" ? "1" : undefined };
+    return validated(options => dictionary.proposals.$get({ param: dictionaryParams, query }, options),
+      (value): value is ProposalPage => isPage(value, isProposal), { signal });
   },
   getProposal(id: string, signal?: AbortSignal) {
-    return validated(proposalPath(id), isProposal, { signal });
+    const param = proposalParams(id);
+    return validated(options => proposal.$get({ param }, options), isProposal, { signal });
   },
   createProposal(change: ChangeInput) {
-    return validated(`${dictionaryPath}/proposals`, isProposalMutation, { method: "POST", body: change });
+    return validated(options => dictionary.proposals.$post({ param: dictionaryParams, json: change }, options), isProposalMutation);
   },
   updateProposal(id: string, version: number, change: ChangeInput) {
-    return validated(proposalPath(id), isProposalMutation, { method: "PATCH", body: { ...change, version } });
+    const param = proposalParams(id);
+    const json = { ...change, version };
+    return validated(options => proposal.$patch({ param, json }, options), isProposalMutation);
   },
   publish(change: ChangeInput) {
-    return validated(`${dictionaryPath}/edits`, isOk, { method: "POST", body: change });
+    return validated(options => dictionary.edits.$post({ param: dictionaryParams, json: change }, options), isOk);
   },
   review(id: string, input: ReviewInput) {
-    return validated(`${proposalPath(id)}/review`, isStatus, { method: "POST", body: input });
+    const param = proposalParams(id);
+    return validated(options => proposal.review.$post({ param, json: input }, options), isStatus);
   },
-  close(id: string, input: { version: number; reason?: string }) {
-    return validated(`${proposalPath(id)}/close`, isStatus, { method: "POST", body: input });
+  close(id: string, input: CloseInput) {
+    const param = proposalParams(id);
+    return validated(options => proposal.close.$post({ param, json: input }, options), isStatus);
   },
   async getPendingCount(signal?: AbortSignal): Promise<number> {
-    const response = await requestJson(`${dictionaryPath}/proposals/count`, { signal });
+    const response = await readJson(options => dictionary.proposals.count.$get({ param: dictionaryParams }, options), { signal });
     if (!isRecord(response) || !isCount(response.count)) throw new Error(connectionError);
     return response.count;
   },
   listMembers(offset: number, signal?: AbortSignal) {
-    return validated(`${dictionaryPath}/members?offset=${offset}`, (value): value is Page<Member> => isPage(value, isMember), { signal });
+    const query = { offset: String(offset) };
+    return validated(options => dictionary.members.$get({ param: dictionaryParams, query }, options),
+      (value): value is MemberPage => isPage(value, isMember), { signal });
   },
-  setRole(id: string, role: "reader" | "editor") {
-    return validated(`${dictionaryPath}/members/${encodeURIComponent(id)}`, isOk, { method: "PATCH", body: { role } });
+  setRole(id: string, role: MemberRoleInput) {
+    const param = { ...dictionaryParams, memberId: encodeURIComponent(id) };
+    return validated(options => member.$patch({ param, json: { role } }, options), isOk);
   },
 };

@@ -69,6 +69,14 @@ Los servicios de cada módulo consultan D1 mediante sentencias preparadas. Conse
 
 Ejecuta `npm test` para compilar y probar los contratos HTTP, OAuth con respuestas simuladas y transacciones SQLite. `npm run test:e2e` incluye pruebas de concurrencia sobre D1 local y regresiones de la interfaz y la PWA. El registro de resultados y despliegues está en [la documentación de migración](docs/migration/backend/VALIDATION.md).
 
+### Contratos Hono RPC
+
+`src/infrastructure/api.ts` ofrece los métodos que usan los componentes. Su cliente Hono RPC infiere parámetros, entradas y respuestas de `AppType` mediante una importación de tipo. El código del servidor se ejecuta en el Worker. Las solicitudes siguen usando Fetch del mismo origen, credenciales de sesión, cancelación y los límites de 12 segundos para la API y 10 segundos para sincronización.
+
+Al agregar una ruta, registra su método en el módulo de la función y utiliza una respuesta JSON tipada con su código HTTP explícito. Lee el JSON mediante `validatedJson` para conservar el límite de bytes y aplica las comprobaciones de permisos y de dominio antes de realizar escrituras. Adapta la fachada y su validador de respuesta cuando cambie un contrato. La sincronización valida cada página antes de guardarla.
+
+`npm run typecheck:frontend` incluye las pruebas de contrato en `tests/types/rpc.test.ts`. `npm test` prueba además URLs, métodos, cuerpos, errores y cancelación mediante Fetch simulado. Consulta los [resultados de la migración RPC](docs/migration/rpc/VALIDATION.md) para ver el alcance de las verificaciones.
+
 ## Google OAuth
 
 1. En Google Cloud Console, crea un cliente OAuth de tipo aplicación web. Configura la pantalla de consentimiento y los usuarios de prueba si la aplicación está en modo de prueba.
