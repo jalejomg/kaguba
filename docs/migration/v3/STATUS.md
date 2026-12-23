@@ -1,12 +1,12 @@
 # Kaugian v3 release status
 
-The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` and Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746`, and Manual Approval 2 for source `99f5681a593b15137c54ea22b66a54ac9388caa7` and Worker version `115d9b46-27ed-45af-8870-85c7c13db551`. Milestone 3 is in progress on `feature/kaugian-v3`. [Preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev).
+The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` and Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746`, and Manual Approval 2 for source `99f5681a593b15137c54ea22b66a54ac9388caa7` and Worker version `115d9b46-27ed-45af-8870-85c7c13db551`. Milestone 3 is deployed from `972fa0c98a30217fe1bac8939a44461d4d1394ec` on `feature/kaugian-v3` and awaits Manual Approval 3. [Preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev).
 
 | Milestone | Required decision | State |
 |---|---|---|
 | 1. Data foundation | Manual Approval 1 on preview | Explicitly approved by the user |
 | 2. Platform | Manual Approval 2 on preview | Explicitly approved by the user |
-| 3. PWA and synchronization | Manual Approval 3 on preview | In progress |
+| 3. PWA and synchronization | Manual Approval 3 on preview | Deployed and technically verified. Physical-device QA pending. |
 | 4. Vocabulary import | Manual Approval 4 on preview | Awaiting Milestone 3 |
 | 5. Integrated candidate | Explicit approval to merge and deploy production | Awaiting Milestone 4 |
 | 6. Production rollout | Final manual acceptance with the installed PWA and physical devices | Awaiting release approval |
@@ -81,3 +81,21 @@ The preview bootstrap uses the existing application user ID and Google subject. 
 4. With a separate reader account, confirm that the platform dashboard and another applicant's request details are unavailable.
 
 Record the user's explicit decision against the deployed source and Worker version before starting Milestone 3.
+
+## Milestone 3 preview verification
+
+- Cloudflare preview deployment `3f209858-e95b-4169-8080-b285a701eeb6` serves Worker version `bfd2d9ec-d5d2-4aa7-aeb2-f41ed59b707e` at 100%. The release uses the existing preview D1 binding and migrations through `0003_platform.sql`. The legacy dictionary remains at revision 0 with 26,010 entries and 1,904 translations. The QA dictionary remains empty at revision 0. Production verification was read-only and showed the same deployment as Milestone 2.
+- `npm test` passed all 52 tests and the strict build. `npm run test:e2e` passed all 30 browser cases. Chromium and iPhone-emulated WebKit exercised selective downloading, pending copies, offline switching and deep links, reconnect catch-up, an obsolete response during a rapid switch, draft preservation on removal, concurrent tabs, interrupted transactions and denied storage. The lockfile audit reported zero vulnerabilities.
+- Live preview HTTPS checks verified the exact shell and seed bytes, unchanged manifest identity and start path, and QA and missing-asset isolation. Chromium and iPhone-emulated WebKit verified that the cold catalog requested no seed, the empty QA dictionary downloaded independently, Kogui could be downloaded separately, and both dictionaries could be switched and reopened offline. A dictionary without a local copy required connectivity.
+- The preserved pre-v3 preview profile booted offline from shell `3250f426ece1881f` at revision 0. The new shell `c7f01b3b4333f79a` waited for the legacy client to close before activation. A separate offline Chromium restart in emulated standalone mode then opened `/kogui-es` automatically with the same 26,010 entries and original draft. The legacy shell can still open during an offline restart before the waiting update has activated. Physical Android and iOS installation and launcher behavior remain manual.
+- The [local cache comparison and operating notes](OFFLINE.md) record the D1 and KV timings, charged row counts, quota baselines, and residual availability limits. D1-only synchronization remains in preview. Emulated KV misses, stale and invalid artifacts, and unavailability returned the authoritative D1 response. The client retained local search during a simulated D1 service outage.
+- Preview rollback can reactivate `115d9b46-27ed-45af-8870-85c7c13db551` with the same D1 schema. The earlier Worker and shell predate the multi-dictionary download controls. Keep the browser's existing storage during code rollback.
+
+### Manual Approval 3
+
+1. Open preview in the browser and verify it shows the landing page. Visit the catalog, download Kogui/Spanish and the QA dictionary, and check that both appear in the local downloads section.
+2. Turn on airplane mode. Reload a direct dictionary link and switch between the downloaded dictionaries. The QA dictionary should be empty. A link to a dictionary without a copy should ask for connectivity. Save a draft, remove only its dictionary's local copy, and confirm the other dictionary remains searchable. Reconnect and redownload to retrieve the draft.
+3. On an Android phone, use **Instalar Kaugian** or the browser's install menu and confirm the native prompt. On an iPhone, use Safari's share menu and **Agregar a pantalla de inicio**. Enable **Abrir como app web** if available. Launch a fresh installation from its icon and confirm it opens the catalog. Download a dictionary, reopen the app and check that it resumes the last-used available dictionary.
+4. On a device that already has the old preview PWA installed on the same origin, open it online using the existing icon so the update can install. Close the app and any preview tabs, reopen it while online to let the new shell take over, then relaunch offline. Verify that it opens Kogui/Spanish and retains search and saved drafts.
+
+Record the user's explicit decision against the deployed source and Worker version before starting Milestone 4.
