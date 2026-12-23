@@ -15,6 +15,7 @@ import { Landing } from "../features/platform/Landing";
 import { PlatformShell } from "../features/platform/PlatformShell";
 import { MyRequests } from "../features/platform/Requests";
 import { usePlatformAccount } from "../features/platform/resources";
+import { ImportDialog } from "../features/vocabulary/ImportDialog";
 import { ApiError,createDictionaryApi,loginUrl,platformApi,type CatalogDictionary } from "../infrastructure/api";
 
 function takeAuthError() {
@@ -28,6 +29,7 @@ function takeAuthError() {
 function DictionaryPage() {
   const {summary} = useDictionaryContext();
   const [notice,notify]=useState(takeAuthError);
+  const [importOpen, setImportOpen] = useState(false);
   const session=useAccount();
   const dictionary=useDictionary();
   const contributions=useContributions({
@@ -38,14 +40,19 @@ function DictionaryPage() {
   useEffect(()=>{
     if (ready) rememberDictionary(summary.slug);
   },[ready,summary.slug]);
+  const canImport = session.online && session.account.role === "admin";
+  useEffect(() => { if (!canImport) setImportOpen(false); }, [canImport]);
   return <>
     <Header session={session} hasDraft={contributions.hasDraft} openPanel={contributions.openPanel}
-      restoreDraft={contributions.restoreDraft} notify={notify}/>
+      restoreDraft={contributions.restoreDraft} notify={notify}
+      openImport={canImport ? () => setImportOpen(true) : undefined}/>
     <main class="page-content">
       {notice && <p class="notice" id="app-notice" role="status">{notice}</p>}
       <DictionarySearch dictionary={dictionary} open={contributions.open}/>
     </main>
     {contributions.dialogs}
+    {importOpen && canImport && <ImportDialog
+      dismiss={() => { setImportOpen(false); void dictionary.refresh(); }} refreshDictionary={dictionary.refresh}/>}
     <footer class="site-footer"><p>{summary.name} · Kaugian</p></footer>
   </>;
 }

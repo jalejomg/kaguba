@@ -8,6 +8,7 @@
 - A denial leaves a proposal open. Reviewers can optionally give a reason and suggest a correction, and can change their decision while the proposal remains open. Only the administrator can close a proposal without applying it.
 - Editing a proposal creates a new version and resets its approvals. Prevent self-review and detect changes to the underlying entry before publishing.
 - Each dictionary has one administrator, who can grant or revoke editor permissions. New members are readers by default. The separately bootstrapped super administrator can exercise dictionary administrator authority, manage the language registry and dictionary lifecycle, and review creation requests. Keep request data private and audit privileged platform actions.
+- Dictionary administrators can import published headwords from active dictionaries with the same primary language. Freeze the source selection at its publication revision, skip existing exact forms, and publish new entries with independent revisions and empty translations. Keep the import checkpoint resumable and recheck access and dictionary status for each batch.
 - Register canonical languages with stable IDs. Allow at most one dictionary per unordered pair, including suspended dictionaries. Keep the dictionary slug and primary-to-target direction immutable. Approved dictionaries start empty, and the applicant becomes its administrator.
 - Public onboarding guides should avoid disclosing roles. Keep the review tutorial separate from general user guidance.
 - Use the green and cream visual language of the app and guides, with restrained gold accents in illustrations. Keep the interface responsive on phones and laptops.
@@ -29,4 +30,5 @@
 
 - Use Workers Free and D1 Free. Prefer temporary unavailability when shared account quotas are exhausted. Paid infrastructure, plan upgrades and billing changes require separate approval.
 - Serve static assets directly and use local search and incremental synchronization to reduce Worker invocations and D1 reads. Monitor usage and free-tier limits before adding capacity.
+- Import up to 50 forms per batch and examine up to 4,000 forms per UTC day per environment. Check shared account usage before creating import indexes or running a large preview verification.
 - Cloudflare manages HTTPS certificates for the Worker custom domain. Budget for domain registration and renewal. Free-tier quotas can still limit API availability when exceeded.

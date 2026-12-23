@@ -1,13 +1,13 @@
 # Kaugian v3 release status
 
-The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` and Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746`, and Manual Approval 2 for source `99f5681a593b15137c54ea22b66a54ac9388caa7` and Worker version `115d9b46-27ed-45af-8870-85c7c13db551`. Milestone 3 is deployed from `972fa0c98a30217fe1bac8939a44461d4d1394ec` on `feature/kaugian-v3` and awaits Manual Approval 3. [Preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev).
+The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` and Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746`, Manual Approval 2 for source `99f5681a593b15137c54ea22b66a54ac9388caa7` and Worker version `115d9b46-27ed-45af-8870-85c7c13db551`, and Manual Approval 3 for source `972fa0c98a30217fe1bac8939a44461d4d1394ec` and Worker version `bfd2d9ec-d5d2-4aa7-aeb2-f41ed59b707e`. [Preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev).
 
 | Milestone | Required decision | State |
 |---|---|---|
 | 1. Data foundation | Manual Approval 1 on preview | Explicitly approved by the user |
 | 2. Platform | Manual Approval 2 on preview | Explicitly approved by the user |
-| 3. PWA and synchronization | Manual Approval 3 on preview | Deployed and technically verified. Physical-device QA pending. |
-| 4. Vocabulary import | Manual Approval 4 on preview | Awaiting Milestone 3 |
+| 3. PWA and synchronization | Manual Approval 3 on preview | Explicitly approved by the user. Physical-device QA remains pending. |
+| 4. Vocabulary import | Manual Approval 4 on preview | In progress |
 | 5. Integrated candidate | Explicit approval to merge and deploy production | Awaiting Milestone 4 |
 | 6. Production rollout | Final manual acceptance with the installed PWA and physical devices | Awaiting release approval |
 
@@ -99,3 +99,29 @@ Record the user's explicit decision against the deployed source and Worker versi
 4. On a device that already has the old preview PWA installed on the same origin, open it online using the existing icon so the update can install. Close the app and any preview tabs, reopen it while online to let the new shell take over, then relaunch offline. Verify that it opens Kogui/Spanish and retains search and saved drafts.
 
 Record the user's explicit decision against the deployed source and Worker version before starting Milestone 4.
+
+## Milestone 4 vocabulary import
+
+Migration `0004_vocabulary_imports.sql` indexes exact headwords for source browsing and association checks. It adds durable jobs and records a source revision when each job starts. A spelling correction closes the previous form's publication interval and starts a new one. Existing entry forms serve as the baseline at migration. A source with outstanding word links is unavailable for imports until those links are complete.
+
+The administrator opens **Importar vocabulario existente** from the destination dictionary's account menu. The exact-prefix search keeps case and diacritics distinct. A job accepts 1–100 selected forms or all forms from the chosen source revision. Subsequent additions are outside an existing job's selection. A later spelling correction does not change a selection already recorded for that revision.
+
+Batches process up to 50 distinct forms. D1 rechecks destination authority and both dictionaries' availability before writing. Existing forms are counted once as skips and retain their entries, including homonyms. Each new destination entry uses the shared form, a new entry ID, an empty translation list, and a normal publication revision. The publications, count, and cursor commit together. Retrying a cursor that already committed returns the current checkpoint. Pending jobs and recent completions appear in the import dialog. Closing the dialog stops further batches, while an in-flight batch may finish.
+
+### Quota and compatibility
+
+The UTC-day application limit is 4,000 attempted forms per D1 environment, including skipped forms. Quota, connectivity and permissions can pause a job at its last committed batch. After a daily limit, reopen the job after 00:00 UTC. Free-tier limits are shared by preview, production and other account traffic. [Cloudflare D1 pricing and limits](https://developers.cloudflare.com/d1/platform/pricing/).
+
+Run `npm run build` and `node scripts/benchmark-vocabulary-import.cjs` to reproduce full-seed D1 metering in a disposable local runtime. With the repository seed, the index migration measured approximately 52,000 write rows and 105,000 read rows. Apply it on a UTC day with room for that cost and other D1 traffic. Do not combine the full original-word backfill and index creation in one Free-tier day. The benchmark completed 25,982 distinct forms in seven simulated quota days, with about 44,240 writes on each full import day. Cloudflare charges index writes in addition to table writes.
+
+The migration preserves the previous Worker and change feed contract. The existing publication path assigns revisions and maintains historical entry payloads. A preview Worker rollback can retain the schema, job checkpoints and any published imports. The Milestone 3 Worker still serves and synchronizes those entries. It has no import controls.
+
+### Manual Approval 4
+
+1. Sign in as a preview administrator and open the [QA dictionary](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev/qa-v3-demo-kogui). Choose **Importar vocabulario existente** in its account menu. Choose Kogui/Spanish as the source.
+2. Search for a published headword by its exact prefix and import it. Verify the destination search shows the headword with no translations. Import the same form again and check that the count of existing forms increases without another destination revision.
+3. Choose multiple forms, import them, and compare the source and destination entries. Change a spelling only in the QA dictionary and confirm it stays unchanged in Kogui/Spanish.
+4. Use a small QA source with the same primary language or the isolated local QA browser scenario to exercise **Importar todo el origen**. After a batch has committed, pause or close the dialog and reopen it. Continue from the saved counts. Use an offline reload to verify the synchronized forms remain searchable.
+5. With a separate reader or editor account, check that the import control is unavailable. Confirm a suspended source cannot advance a pending job after the last committed checkpoint.
+
+Record the user's explicit decision against the deployed source and Worker version before starting Milestone 5.

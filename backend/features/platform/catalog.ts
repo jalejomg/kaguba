@@ -19,7 +19,8 @@ export interface CatalogDictionary {
   targetName: string;
 }
 export interface ManagedDictionary extends CatalogDictionary { status: DictionaryStatus; adminId: string | null; adminName: string | null }
-const catalogSelect = `SELECT d.id,d.slug,'Diccionario '||p.display_name||'/'||t.display_name AS name,
+export const pairNameSql = "'Diccionario '||p.display_name||'/'||t.display_name";
+const catalogSelect = `SELECT d.id,d.slug,${pairNameSql} AS name,
   p.id AS primaryId,p.display_name AS primaryName,t.id AS targetId,t.display_name AS targetName`;
 const catalogTables = `FROM dictionaries d JOIN languages p ON p.id=d.primary_language_id JOIN languages t ON t.id=d.target_language_id`;
 const pageSize = 50;

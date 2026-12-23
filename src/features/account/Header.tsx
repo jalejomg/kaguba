@@ -10,9 +10,10 @@ type HeaderProps = {
   openPanel: (mode: "mine" | "review" | "members") => void;
   restoreDraft: () => void;
   notify: (message: string) => void;
+  openImport?: () => void;
 };
 
-export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: HeaderProps) {
+export function Header({ session, hasDraft, openPanel, restoreDraft, notify, openImport }: HeaderProps) {
   const {summary,login} = useDictionaryContext();
   const {packs}=usePacks();
   const alternatives=packs.filter(pack=>pack.complete && !pack.unavailable && pack.dictionaryId!==summary.id)
@@ -80,6 +81,8 @@ export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: H
               onClick={() => openPanel("mine")}>Mis propuestas</button>
             <button id="manage-users" class="suggestion-button" type="button" hidden={account.role !== "admin"}
               onClick={() => openPanel("members")}>Administrar usuarios</button>
+            {openImport && <button class="suggestion-button" type="button" onClick={openImport}>
+              Importar vocabulario existente</button>}
             <button id="saved-draft" class="suggestion-button" type="button" hidden={!hasDraft}
               onClick={restoreDraft}>Restaurar borrador</button>
             <button id="logout" class="suggestion-button" type="button" hidden={!account.user} disabled={logoutPending}

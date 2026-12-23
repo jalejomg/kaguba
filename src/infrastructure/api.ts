@@ -11,6 +11,8 @@ const dictionary = rpc.api.dictionaries[":dictionaryId"];
 
 const proposal = dictionary.proposals[":proposalId"];
 const member = dictionary.members[":memberId"];
+const vocabulary = dictionary.vocabulary;
+const importJob = vocabulary.imports[":jobId"];
 
 export type { Entry, Role, Translation, User };
 export type Account = InferResponseType<typeof dictionary.me.$get, 200>;
@@ -26,6 +28,10 @@ type MemberPage = InferResponseType<typeof dictionary.members.$get, 200>;
 type ProposalMutation = InferResponseType<typeof dictionary.proposals.$post, 201>;
 type Acknowledgement = InferResponseType<typeof dictionary.join.$post, 200>;
 type MemberRoleInput = InferRequestType<typeof member.$patch>["json"]["role"];
+export type VocabularySource = InferResponseType<typeof vocabulary.sources.$get, 200>["items"][number];
+export type VocabularyWord = InferResponseType<typeof vocabulary.words.$get, 200>["items"][number];
+export type VocabularyImport = InferResponseType<typeof importJob.$post, 200>;
+export type VocabularySelection = InferRequestType<typeof vocabulary.imports.$post>["json"];
 
 type ChangeRequest = InferRequestType<typeof dictionary.proposals.$post>["json"];
 type NewEntryRequest = Extract<ChangeRequest, { operation: "create_entry" }>;
@@ -205,6 +211,39 @@ function isStatus(value: unknown): value is { status: ProposalStatus } {
   return isRecord(value) && isProposalStatus(value.status);
 }
 
+type CursorPage<T> = { items: T[]; next: string | null };
+type VocabularyJobs = InferResponseType<typeof vocabulary.imports.$get, 200>;
+
+function isCursorPage<T>(value: unknown, item: (value: unknown) => value is T,
+  cursor: (value: unknown) => boolean): value is CursorPage<T> {
+  return isRecord(value) && Array.isArray(value.items) && value.items.length <= 30 && value.items.every(item)
+    && (value.next === null || cursor(value.next));
+}
+
+function isVocabularySource(value: unknown): value is VocabularySource {
+  return isRecord(value) && isId(value.id) && typeof value.name === "string";
+}
+
+function isVocabularyWord(value: unknown): value is VocabularyWord {
+  return isRecord(value) && isVersion(value.id) && isSpelling(value.word);
+}
+
+function isSpelling(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 400;
+}
+
+function isVocabularyImport(value: unknown): value is VocabularyImport {
+  return isRecord(value) && isId(value.id) && isId(value.sourceId) && typeof value.sourceName === "string"
+    && isCount(value.sourceRevision) && isCount(value.cursor) && isCount(value.imported) && isCount(value.skipped)
+    && typeof value.complete === "boolean";
+}
+
+function isVocabularyJobs(value: unknown): value is VocabularyJobs {
+  return isRecord(value) && Array.isArray(value.recent) && value.recent.length <= 10
+    && value.recent.every(item => isVocabularyImport(item) && item.complete)
+    && isCursorPage(value, isVocabularyImport, isId) && value.items.every(item => !item.complete);
+}
+
 async function validated<T>(send: SendRequest, validate: (value: unknown) => value is T, timing?: RequestTiming): Promise<T> {
   const value = await readJson(send, timing);
   if (!validate(value)) throw new Error(connectionError);
@@ -274,6 +313,26 @@ export function createDictionaryApi(dictionaryId: string) {
     setRole(id: string, role: MemberRoleInput) {
       const param = { ...dictionaryParams, memberId: encodeURIComponent(id) };
       return validated(options => member.$patch({ param, json: { role } }, options), isOk);
+    },
+    vocabularySources(after?: string, signal?: AbortSignal) {
+      return validated(options => vocabulary.sources.$get({ param: dictionaryParams, query: { after } }, options),
+        (value): value is CursorPage<VocabularySource> => isCursorPage(value, isVocabularySource, isId), { signal });
+    },
+    vocabularyWords(source: string, term: string, after?: string, signal?: AbortSignal) {
+      return validated(options => vocabulary.words.$get({ param: dictionaryParams, query: { source, q: term, after } }, options),
+        (value): value is CursorPage<VocabularyWord> => isCursorPage(value, isVocabularyWord, isSpelling), { signal });
+    },
+    vocabularyImports(after?: string, signal?: AbortSignal) {
+      return validated(options => vocabulary.imports.$get({ param: dictionaryParams, query: { after } }, options),
+        isVocabularyJobs, { signal });
+    },
+    startVocabularyImport(json: VocabularySelection, signal?: AbortSignal) {
+      return validated(options => vocabulary.imports.$post({ param: dictionaryParams, json }, options),
+        isVocabularyImport, { signal });
+    },
+    advanceVocabularyImport(id: string, cursor: number, signal?: AbortSignal) {
+      const param = { ...dictionaryParams, jobId: encodeURIComponent(id) };
+      return validated(options => importJob.$post({ param, json: { cursor } }, options), isVocabularyImport, { signal });
     },
   };
 }
