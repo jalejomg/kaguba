@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Header } from "../features/account/Header";
 import { useAccount } from "../features/account/useAccount";
+import { rememberDictionary } from "../pwa/launch";
+import { listPacks, updatePackInfo } from "../features/dictionary/storage";
+import { packSummary } from "../features/dictionary/usePacks";
 import { errorMessage } from "../features/contributions/model";
 import { useContributions } from "../features/contributions/useContributions";
 import { DictionaryContext,legacyDictionary,useDictionaryContext } from "../features/dictionary/context";
@@ -31,6 +34,10 @@ function DictionaryPage() {
     account:session.account,refreshAccount:session.refreshAccount,refreshDictionary:dictionary.refresh,notify,
   });
   useEffect(()=>{document.title=summary.name+" · Kaugian";},[summary.name]);
+  const ready = !!dictionary.snapshot;
+  useEffect(()=>{
+    if (ready) rememberDictionary(summary.slug);
+  },[ready,summary.slug]);
   return <>
     <Header session={session} hasDraft={contributions.hasDraft} openPanel={contributions.openPanel}
       restoreDraft={contributions.restoreDraft} notify={notify}/>
@@ -45,29 +52,61 @@ function DictionaryPage() {
 function DictionaryRoute({slug}:{slug:string}) {
   const [summary,setSummary]=useState<CatalogDictionary|null>(slug===legacyDictionary.slug?legacyDictionary:null);
   const [error,setError]=useState("");
-  useEffect(()=>{
-    let active:AbortController|undefined;
+  useEffect(() => {
+    let active: AbortController | undefined;
+    const fallback = slug === legacyDictionary.slug ? legacyDictionary : undefined;
+    function show(next: CatalogDictionary | null) {
+      setSummary(previous => next && previous && previous.id === next.id && previous.slug === next.slug &&
+        previous.name === next.name && previous.primaryId === next.primaryId && previous.primaryName === next.primaryName &&
+        previous.targetId === next.targetId && previous.targetName === next.targetName ? previous : next);
+    }
     function lookup() {
       active?.abort();
-      const controller=new AbortController();
-      active=controller;
-      void platformApi.dictionary(slug,controller.signal).then(data=>{
-        if(!controller.signal.aborted){setSummary(data);setError("");}
-      }).catch(error=>{
-        if(controller.signal.aborted)return;
-        if(error instanceof ApiError && (error.status===404 || error.status===410)) {
-          setSummary(null);setError(error.message);
-        } else if (slug!==legacyDictionary.slug) {
-          setError(navigator.onLine?errorMessage(error):"Conéctate a internet para abrir este diccionario.");
+      const request = new AbortController();
+      active = request;
+      const observed = Date.now();
+      const cached = listPacks().then(packs => packs.find(pack => packSummary(pack)?.slug === slug)).catch(() => undefined);
+      void cached.then(pack => {
+        if (request.signal.aborted) return;
+        if (pack?.unavailable) {
+          setError("Este diccionario no está disponible temporalmente.");
+        } else if (pack?.complete) {
+          show(packSummary(pack) ?? null);
+          setError("");
+        } else if (!navigator.onLine && !fallback) {
+          setError("Conéctate a internet para abrir o completar la descarga de este diccionario.");
+        }
+      });
+      if (!navigator.onLine) return;
+      void platformApi.dictionary(slug, request.signal).then(async data => {
+        await cached;
+        if (request.signal.aborted) return;
+        show(data);
+        setError("");
+        void updatePackInfo(data.id, observed, false, data).catch(() => {});
+      }).catch(async error => {
+        const pack = await cached;
+        if (request.signal.aborted) return;
+        if (error instanceof ApiError && (error.status === 404 || error.status === 410)) {
+          setSummary(null);
+          setError(error.message);
+          const id = pack?.dictionaryId ?? fallback?.id;
+          if (id) void updatePackInfo(id, observed, true).catch(() => {});
+        } else if (!pack?.complete && !fallback) {
+          setError(navigator.onLine ? errorMessage(error) : "Conéctate a internet para abrir este diccionario.");
         }
       });
     }
-    const foreground=()=>{if(!document.hidden && navigator.onLine)lookup();};
-    addEventListener("online",lookup);
-    document.addEventListener("visibilitychange",foreground);
+    const foreground = () => { if (!document.hidden && navigator.onLine) lookup(); };
+    addEventListener("online", lookup);
+    document.addEventListener("visibilitychange", foreground);
     lookup();
-    return ()=>{active?.abort();removeEventListener("online",lookup);document.removeEventListener("visibilitychange",foreground);};
-  },[slug]);
+    return () => {
+      active?.abort();
+      removeEventListener("online", lookup);
+      document.removeEventListener("visibilitychange", foreground);
+    };
+  }, [slug]);
   const id=summary?.id;
   const api=useMemo(()=>id?createDictionaryApi(id):null,[id]);
   const scope=useMemo(()=>summary&&api?{summary,api,login:loginUrl("/"+summary.slug,summary.id)}:null,[summary,api]);

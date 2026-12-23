@@ -531,3 +531,34 @@ html { scroll-padding-top: 5rem; }
   .platform-header .header-actions { flex-wrap: wrap; gap: .55rem; }
   .header-actions .platform-link { font-size: .88rem; }
 }
+
+.dictionary-selector {
+  max-width: min(40vw, 15rem);
+  min-height: 2.5rem;
+  padding: .35rem .55rem;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+}
+.dictionary-selector:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.platform-grid h3 { margin: 0 0 .5rem; font-size: 1.15rem; }
+.install-illustrations { display: grid; gap: .65rem; padding: 0; list-style: none; }
+.install-illustrations li { display: flex; gap: .65rem; align-items: center; }
+.install-steps h3 { margin: .9rem 0 .4rem; font-size: 1rem; }
+.install-symbol {
+  display: inline-grid;
+  flex: 0 0 2rem;
+  width: 2rem;
+  min-height: 2rem;
+  margin-inline-end: .25rem;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 720;
+  vertical-align: middle;
+}
+.install-app-icon { color: var(--surface); background: var(--brand); }

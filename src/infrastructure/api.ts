@@ -305,7 +305,7 @@ function isSlug(input:unknown):input is string {
 function isPairConflict(value:unknown):value is PairConflict {
   return isRecord(value) && (value.kind === "existing" ? isSlug(value.slug) : value.kind==="pending" || value.kind==="suspended");
 }
-function isCatalog(value:unknown):value is CatalogDictionary {
+export function isCatalog(value:unknown):value is CatalogDictionary {
   return isRecord(value) && isId(value.id) && isSlug(value.slug) && typeof value.name==="string"
     && isId(value.primaryId) && typeof value.primaryName==="string" && isId(value.targetId) && typeof value.targetName==="string";
 }

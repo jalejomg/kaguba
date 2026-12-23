@@ -110,7 +110,7 @@ export function parseSnapshot(value: unknown, id: string): Snapshot {
 
 function parseChanges(snapshot: Snapshot, value: unknown): DictionaryChanges {
   if (!isRecord(value) || value.dictionaryId !== snapshot.dictionaryId || value.from !== snapshot.revision ||
-      !isRevision(value.revision) || value.revision < value.from || !Array.isArray(value.changes)) {
+      !isRevision(value.revision) || value.revision < value.from || !Array.isArray(value.changes) || value.changes.length > 200) {
     throw Error("La actualización no coincide con la copia local.");
   }
   let revision = snapshot.revision;

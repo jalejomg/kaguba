@@ -1,5 +1,6 @@
 import { useDictionaryContext } from "../dictionary/context";
 import { useRef, useState } from "preact/hooks";
+import { packSummary, usePacks } from "../dictionary/usePacks";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import type { useAccount } from "./useAccount";
 
@@ -13,6 +14,9 @@ type HeaderProps = {
 
 export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: HeaderProps) {
   const {summary,login} = useDictionaryContext();
+  const {packs}=usePacks();
+  const alternatives=packs.filter(pack=>pack.complete && !pack.unavailable && pack.dictionaryId!==summary.id)
+    .flatMap(pack=>{const item=packSummary(pack);return item?[item]:[];});
   const { account, status, showLogin, count, logout } = session;
   const canReview = account.role === "editor" || account.role === "admin";
   const notificationLabel = count === 1 ? "1 propuesta pendiente" : `${count} propuestas pendientes`;
@@ -38,6 +42,11 @@ export function Header({ session, hasDraft, openPanel, restoreDraft, notify }: H
     <header class="site-header">
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">K</span><span>{summary.name}</span></a>
       <div class="header-actions">
+        {alternatives.length > 0 && <select class="dictionary-selector" aria-label="Cambiar diccionario"
+          value={summary.slug} onChange={event => location.assign("/" + event.currentTarget.value)}>
+          <option value={summary.slug}>{summary.primaryName} / {summary.targetName}</option>
+          {alternatives.map(item => <option key={item.id} value={item.slug}>{item.primaryName} / {item.targetName}</option>)}
+        </select>}
         <a class="platform-link" href="/list">Diccionarios</a>
         <button id="notifications" class="icon-button notification-button" type="button" hidden={!canReview}
           aria-label={notificationLabel} title={notificationLabel} onClick={() => openPanel("review")}>

@@ -36,7 +36,7 @@ async function buildSite() {
     const url = "/" + relative("public", path).split(sep).join("/");
     hash.update(url);
     hash.update(await readFile(path));
-    if (!["/index.html", "/_headers", "/styles.css"].includes(url)) shell.push(url);
+    if (!["/index.html", "/_headers", "/styles.css", "/dictionary.json"].includes(url)) shell.push(url);
   }
   const worker = "src/pwa/sw.ts";
   const source = await readFile(worker, "utf8");

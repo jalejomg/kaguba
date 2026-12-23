@@ -11,6 +11,8 @@ export const routeNotFound = () => json({ error: "Ruta no encontrada." }, 404);
 export function handleError(error: unknown): Response {
   if (error instanceof HttpError) return json({ error: error.message }, error.status);
   const message = String(error);
+  if (/D1.*(?:overload|overloaded|rate limit|quota|limit exceeded|timed? out|unavailable)|database is locked/i.test(message))
+    return json({ error: "El servicio está temporalmente ocupado. Inténtalo más tarde." }, 503);
   if (/dictionary_suspended/.test(message)) return json({ error: "Este diccionario no está disponible temporalmente." }, 410);
   if (/entry_conflict|translation_conflict|UNIQUE constraint|approval_not_satisfied/.test(message))
     return json({ error: "La entrada cambió o la traducción ya existe. Revisa la propuesta antes de continuar." }, 409);

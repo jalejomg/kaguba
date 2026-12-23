@@ -1,12 +1,12 @@
 # Kaugian v3 release status
 
-The user explicitly granted Manual Approval 1 for preview source `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` and Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746`. Milestone 2 is deployed from `99f5681a593b15137c54ea22b66a54ac9388caa7` on `feature/kaugian-v3` and awaits Manual Approval 2. [Preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev).
+The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cbdfef5e967f8c2d08d1` and Worker version `98c1dedb-8bb4-43cb-9ee8-731223d57746`, and Manual Approval 2 for source `99f5681a593b15137c54ea22b66a54ac9388caa7` and Worker version `115d9b46-27ed-45af-8870-85c7c13db551`. Milestone 3 is in progress on `feature/kaugian-v3`. [Preview](https://kogui-dictionary-preview.kogui-jalejomg.workers.dev).
 
 | Milestone | Required decision | State |
 |---|---|---|
 | 1. Data foundation | Manual Approval 1 on preview | Explicitly approved by the user |
-| 2. Platform | Manual Approval 2 on preview | Deployed and technically verified. Manual QA pending. |
-| 3. PWA and synchronization | Manual Approval 3 on preview | Awaiting Manual Approval 2 |
+| 2. Platform | Manual Approval 2 on preview | Explicitly approved by the user |
+| 3. PWA and synchronization | Manual Approval 3 on preview | In progress |
 | 4. Vocabulary import | Manual Approval 4 on preview | Awaiting Milestone 3 |
 | 5. Integrated candidate | Explicit approval to merge and deploy production | Awaiting Milestone 4 |
 | 6. Production rollout | Final manual acceptance with the installed PWA and physical devices | Awaiting release approval |
