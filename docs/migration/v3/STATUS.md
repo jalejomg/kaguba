@@ -6,10 +6,10 @@ The user explicitly granted Manual Approval 1 for source `436242d79a24c5dc5736cb
 |---|---|---|
 | 1. Data foundation | Manual Approval 1 on preview | Explicitly approved by the user |
 | 2. Platform | Manual Approval 2 on preview | Explicitly approved by the user |
-| 3. PWA and synchronization | Manual Approval 3 on preview | Explicitly approved by the user. Physical-device QA remains pending. |
+| 3. PWA and synchronization | Manual Approval 3 on preview | Explicitly approved by the user |
 | 4. Vocabulary import | Manual Approval 4 on preview | Explicitly approved by the user |
-| 5. Integrated candidate | Explicit approval to merge and deploy production | Preview candidate verified. Production release awaits explicit approval. |
-| 6. Production rollout | Final manual acceptance with the installed PWA and physical devices | Awaiting release approval |
+| 5. Integrated candidate | Explicit approval to merge and deploy production | Explicitly approved by the user |
+| 6. Production rollout | Final manual acceptance with the installed PWA and physical devices | Complete. The user approved production on 2026-12-24 UTC. |
 
 ## Verified baseline
 
@@ -157,3 +157,18 @@ The integrated candidate retains the approved preview Worker version `be79e116-d
 3. On physical iOS and Android, open the installed preview PWA, verify its offline search and dictionary switcher, and confirm a saved draft survives a close and relaunch. For an existing older installation, open online and let the update take effect before doing the offline relaunch. The Chromium and WebKit automation is emulation evidence.
 
 Review the [production migration, budget and recovery runbook](PRODUCTION.md). Record the exact PR head and the user's explicit merge and production deployment approval before beginning Milestone 6.
+
+## Milestone 6 production release and final acceptance
+
+The user explicitly approved merging and deploying [PR #8](https://github.com/jalejomg/kaugian/pull/8) at candidate head `c10383909dfb2553c59785613ea7a6ebcd3a195c` under the active Workers Paid plan within its included usage. The merge on 2026-12-23 produced `88790544629ba8dc097620110302da0b1fdd6c0a`. Cloudflare build `9d06d467-5fe4-476d-8a57-b04e0a8b560b` ran all 55 Node tests, applied migrations 0002–0004, and deployed Worker version `e9076b40-4d10-47f4-80c8-2b38c8437151` at 100% in deployment `1c07d511-989a-4e9c-8b0c-54177abe5c25`. This deployment was reconfirmed at closeout. [Production](https://kaugian.com).
+
+- A production D1 Time Travel bookmark was verified before the merge. The backfill completed in 66 bounded batches, with 364,472 row reads and 130,085 row writes. All 26,015 original entries link to 25,987 exact forms, with zero invalid links and zero foreign-key violations. Kogui/Spanish retained its 1,911 translations, seven published revisions, original administrator and editor assignments. Counts for proposals, proposal versions, and reviews matched the baseline. The 26 sampled published entries and their translations also matched.
+- The user separately approved the production platform administrator grant. One role and its bootstrap audit event were verified. Live checks verified Google sign-in and the return to the admin page, anonymous restrictions, the production origin and secret binding, and separate preview D1 resources. The Free zone rule limits bursts at `/api/auth/login` to 10 requests per IP in 10 seconds, with a 10-second mitigation.
+- Production served the verified shell, static seed, manifest and all seven compatible change-feed revisions. Chromium and iPhone-emulated WebKit verified offline search and the downloaded indicator. A disposable copy of the installed production PWA retained its draft and all 26,015 entries at revision seven after the upgrade and a cold offline restart.
+- At production validation, Cloudflare showed $0.00 in usage charges beyond the subscription. Account analytics for the observed billing window showed 2,170 Worker requests, about 4,048 Worker CPU milliseconds, 2,474,159 D1 rows read, and 312,693 D1 rows written across both databases. The rollout stayed within the included Workers Paid usage.
+
+### Final manual production approval
+
+On 2026-12-24 UTC, the user reported passing the existing PWA upgrade, offline search, and draft preservation on physical iOS and Android devices. The user explicitly gave final manual approval for Kaugian v3.
+
+Browser storage eviction and shared service quotas remain the operating limits for offline and online use. Offline copies and drafts depend on device storage. Online updates, sign-in, and publication depend on connectivity and service availability. [Offline behavior and limits](OFFLINE.md) · [Production recovery runbook](PRODUCTION.md).
